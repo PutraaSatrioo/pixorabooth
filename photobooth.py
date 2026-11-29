@@ -368,13 +368,14 @@ def _next_image_api_endpoints():
     return endpoints[start:] + endpoints[:start]
 
 
-def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='bonsai'):
+def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='bonsai', steps=None):
     """Image-to-image API call with round-robin multi-endpoint load balancing & failover."""
     api_key = os.environ.get('IMAGE_API_KEY', '').strip()
     if not api_key:
         raise RuntimeError('IMAGE_API_KEY belum diisi di file .env.')
     endpoints = _next_image_api_endpoints()
     model_cfg = _resolve_ai_model(ai_model_key)
+    effective_steps = max(1, min(8, int(steps))) if steps is not None else model_cfg['steps']
     timeout = int(os.environ.get('IMAGE_API_TIMEOUT', '180'))
     session = _get_http_session()
 
@@ -387,7 +388,7 @@ def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key
         'extra_body': {
             'height': out_height,
             'width': out_width,
-            'num_inference_steps': model_cfg['steps'],
+            'num_inference_steps': effective_steps,
             'guidance_scale': model_cfg['guidance_scale'],
         },
     }
@@ -424,7 +425,7 @@ def _style_desc(style):
     return style.get('prompt_desc') or '{} ({})'.format(style['name'], style.get('mood', style['name']))
 
 
-def _generate_image_via_api(image_path, style, output_path, ai_model_key='bonsai'):
+def _generate_image_via_api(image_path, style, output_path, ai_model_key='bonsai', steps=None):
     out_width = int(os.environ.get('IMAGE_API_WIDTH', '512'))
     out_height = int(os.environ.get('IMAGE_API_HEIGHT', '384'))
     with Image.open(image_path) as src:
@@ -434,12 +435,12 @@ def _generate_image_via_api(image_path, style, output_path, ai_model_key='bonsai
         'Repaint the entire image—including the subject, clothing, and background—with rich artistic brushwork, '
         'color palette, and surface texture while strictly preserving the person\'s exact face, identity, pose, and composition.'
     ).format(_style_desc(style))
-    image_bytes = _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key=ai_model_key)
+    image_bytes = _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key=ai_model_key, steps=steps)
     with open(output_path, 'wb') as output:
         output.write(image_bytes)
 
 
-def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key='bonsai'):
+def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key='bonsai', steps=None):
     """Combine up to 6 photos into a single 3x2 grid for 1 Bonsai render, then split back."""
     count = len(image_paths)
     if count == 0 or count > 6:
@@ -474,7 +475,7 @@ def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key=
         'brushwork, colors, and surface textures without shifting or merging the panels.'
     ).format(_style_desc(style), count, count)
 
-    image_bytes = _call_image_api(prompt, source_data_url, grid_w, grid_h, ai_model_key=ai_model_key)
+    image_bytes = _call_image_api(prompt, source_data_url, grid_w, grid_h, ai_model_key=ai_model_key, steps=steps)
     with Image.open(BytesIO(image_bytes)) as rendered:
         rendered_rgb = rendered.convert('RGB')
         if rendered_rgb.size != (grid_w, grid_h):
@@ -619,7 +620,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
     return gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path
 
 
-def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai'):
+def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None):
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
@@ -638,7 +639,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
                 with ThreadPoolExecutor(max_workers=2) as executor:
                     mask_future = executor.submit(_precompute_subject_masks, image_paths, selected_indices)
                     grid_future = executor.submit(
-                        _generate_batch_grid_via_api, image_paths, style, styled_paths, model_cfg['id']
+                        _generate_batch_grid_via_api, image_paths, style, styled_paths, model_cfg['id'], steps
                     )
                     grid_future.result()
                     _update_progress(job_id, '{} selesai! Memisahkan 5 foto hasil...'.format(ai_label), 90)
@@ -657,7 +658,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
                     for index, image_path in enumerate(image_paths):
                         output_path = os.path.join(processed_dir, 'portrait_{:02d}.png'.format(index + 1))
                         fut = executor.submit(
-                            _generate_image_via_api, image_path, style, output_path, model_cfg['id']
+                            _generate_image_via_api, image_path, style, output_path, model_cfg['id'], steps
                         )
                         future_to_idx[fut] = (index, output_path)
                     for fut in as_completed(future_to_idx):
@@ -781,6 +782,11 @@ def create_capture():
     style_id = request.form.get('style')
     ai_model_key = 'bonsai'
     selected_value = request.form.get('selected', '')
+    raw_steps = request.form.get('steps', '').strip()
+    try:
+        steps = max(1, min(4, int(raw_steps))) if raw_steps else None
+    except ValueError:
+        steps = None
     guest_name = ' '.join(request.form.get('guest_name', '').split())[:32]
     guest_email = request.form.get('guest_email', '').strip()[:96]
     if not guest_name and guest_email and '@' in guest_email:
@@ -820,7 +826,7 @@ def create_capture():
         }
     if os.environ.get('VERCEL'):
         run_job(job_id, image_paths, selected_indices, style, guest_name,
-                guest_email=guest_email, ai_model_key=ai_model_key)
+                guest_email=guest_email, ai_model_key=ai_model_key, steps=steps)
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -848,7 +854,7 @@ def create_capture():
             email_sent_to=job.get('email_sent_to') or guest_email,
         ), 200
     threading.Thread(target=run_job,
-                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key),
+                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key, steps),
                      daemon=True).start()
     return jsonify(job_id=job_id), 202
 

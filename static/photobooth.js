@@ -25,6 +25,7 @@
   let activeStyleId = 'vg_starry_night';
   let activeStyleName = 'Starry Night';
   let selectedAiModel = 'bonsai';
+  let selectedSteps = 4;
   let guestName = 'UNESA';
   let guestEmail = '';
   let isGuestMode = false;
@@ -403,6 +404,24 @@
   // Screen 2: Style Selection & Immediate 5-Photo Burst Capture
   // ---------------------------------------------------------------------------
 
+  function setupStepSelector() {
+    const pills = document.querySelectorAll('.step-pill');
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        if (captureSequenceActive) return;
+        const val = parseInt(pill.dataset.steps, 10);
+        if (!Number.isFinite(val) || val < 1 || val > 4) return;
+        selectedSteps = val;
+        pills.forEach(p => {
+          const isActive = p === pill;
+          p.classList.toggle('active', isActive);
+          p.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+        notify(`Jumlah step diatur ke ${selectedSteps} step.`);
+      });
+    });
+  }
+
   function setupStyleCards() {
     const styleCards = document.querySelectorAll('.style-card');
     const styleGrid = document.getElementById('style-grid');
@@ -678,6 +697,7 @@
       });
       form.append('style', activeStyleId);
       form.append('ai_model', selectedAiModel);
+      form.append('steps', String(selectedSteps));
       form.append('selected', Array.from(selectedForFrame).sort((a, b) => a - b).join(','));
       form.append('guest_name', guestName);
       form.append('guest_email', guestEmail);
@@ -1225,6 +1245,7 @@
   // Initialization
   // ---------------------------------------------------------------------------
 
+  setupStepSelector();
   setupStyleCards();
   if (isMobile) {
     enterMobileDirectMode();

@@ -918,6 +918,64 @@ body.hand-control-active * {
   color: var(--orange);
 }
 
+/* Step Selector Bar (1-4) */
+.step-selector-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 46px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  padding: 0 18px;
+  box-shadow: 0 3px 12px rgba(39, 43, 37, 0.03);
+}
+
+.step-selector-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+.step-selector-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-pill {
+  width: 36px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-strong);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+.step-pill:hover {
+  border-color: var(--orange);
+  background: #fff4eb;
+}
+
+.step-pill.active {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(224, 94, 54, 0.28);
+}
+
+.step-pill:active {
+  transform: scale(0.94);
+}
+
 /* Column 3: PILIH STYLE (2x4 Grid) */
 .style-column {
   display: flex;
@@ -2490,7 +2548,8 @@ body.hand-control-active * {
   }
 
   .camera-column.mobile-capture-fullscreen .mobile-camera-topbar,
-  .camera-column.mobile-capture-fullscreen .mobile-camera-controls {
+  .camera-column.mobile-capture-fullscreen .mobile-camera-controls,
+  .camera-column.mobile-capture-fullscreen .step-selector-bar {
     display: none !important;
   }
 
