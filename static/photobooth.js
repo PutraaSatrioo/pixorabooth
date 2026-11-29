@@ -27,9 +27,11 @@
   let selectedAiModel = 'bonsai';
   let guestName = 'UNESA';
   let guestEmail = '';
+  let isGuestMode = false;
   let isDefaultName = true;
   let currentJobId = null;
   let currentZipUrl = null;
+  let currentStoryUrl = null;
   let skipWaitingCurrentJob = false;
   const skippedJobIds = new Set();
 
@@ -218,9 +220,9 @@
       ['Z', 'X', 'C', 'V', 'B', 'N', 'M']
     ];
 
-    rows.forEach(letters => {
+    rows.forEach((letters, rowIdx) => {
       const rowEl = document.createElement('div');
-      rowEl.className = 'key-row';
+      rowEl.className = 'key-row' + (rowIdx === 1 ? ' key-row-mid' : rowIdx === 2 ? ' key-row-bot' : '');
       letters.forEach(letter => {
         const key = document.createElement('button');
         key.type = 'button';
@@ -367,6 +369,7 @@
       val = 'UNESA';
       nameInput.value = val;
     }
+    isGuestMode = false;
     guestEmail = '';
     guestName = val;
     guestGreeting.textContent = `Halo, ${guestName}`;
@@ -379,6 +382,21 @@
     document.getElementById('welcome-screen').hidden = true;
     document.getElementById('photobooth-app').hidden = false;
     notify(`Selamat datang, ${guestName}! Silakan pilih gaya seni untuk mulai jepret.`);
+  });
+
+  document.getElementById('desktop-guest-btn')?.addEventListener('click', () => {
+    isGuestMode = true;
+    guestEmail = '';
+    guestName = 'Guest';
+    guestGreeting.textContent = 'Halo, Guest';
+
+    cameraFrame.prepend(video);
+    video.hidden = !cameraStream;
+    placeholder.hidden = !!cameraStream;
+
+    document.getElementById('welcome-screen').hidden = true;
+    document.getElementById('photobooth-app').hidden = false;
+    notify('Masuk sebagai Guest! Pilih gaya seni untuk mulai jepret.');
   });
 
   // ---------------------------------------------------------------------------
@@ -492,11 +510,11 @@
     try {
       const canvas = document.getElementById('capture-canvas');
       for (let shot = 1; shot <= maxPhotos; shot++) {
-        // 3-2-1 countdown per shot
-        for (const num of ['3', '2', '1']) {
+        // Timer 1 detik untuk testing
+        for (const num of ['1']) {
           countdown.textContent = num;
           countdown.hidden = false;
-          await new Promise(r => setTimeout(r, 650));
+          await new Promise(r => setTimeout(r, 1000));
         }
         countdown.hidden = true;
 
@@ -527,7 +545,7 @@
         void cameraFlash.offsetWidth;
         cameraFlash.classList.add('active');
 
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 350));
         cameraFlash.classList.remove('active');
       }
 
@@ -634,12 +652,22 @@
     const pctLabel = document.getElementById('processing-pct');
     if (bar) bar.style.width = '0%';
     if (pctLabel) pctLabel.textContent = '0%';
-    document.getElementById('processing-phase').textContent = `Memproses 5 foto dengan Qwen Image 2.1 (${activeStyleName})...`;
+    document.getElementById('processing-phase').textContent = `Memproses 5 foto dengan gaya ${activeStyleName}...`;
     const emailNote = document.getElementById('processing-email-note');
+    const skipSub = document.getElementById('skip-loading-sub');
     if (emailNote) {
-      emailNote.textContent = guestEmail
-        ? `LINK GOOGLE DRIVE AKAN DIKIRIM OTOMATIS KE ${guestEmail.toUpperCase()}`
-        : 'TUNGGU HASIL DI SINI ATAU LEWATI KE PEMILIHAN STYLE';
+      if (isGuestMode) {
+        emailNote.textContent = 'TUNGGU HASIL DI SINI — TOMBOL QR DRIVE & UPLOAD INSTAGRAM TERSEDIA SETELAH SELESAI';
+      } else if (guestEmail) {
+        emailNote.textContent = `LINK GOOGLE DRIVE AKAN DIKIRIM OTOMATIS KE ${guestEmail.toUpperCase()}`;
+      } else {
+        emailNote.textContent = 'TUNGGU HASIL DI SINI ATAU LEWATI KE PEMILIHAN STYLE';
+      }
+    }
+    if (skipSub) {
+      skipSub.textContent = isGuestMode
+        ? 'Mode Guest: tunggu di sini agar bisa langsung scan QR Drive & Upload Instagram'
+        : 'Hasil render server otomatis dikirim ke email Google-mu';
     }
     processing.hidden = false;
 
@@ -693,6 +721,7 @@
     if (skippedJobIds.has(jobId) || skipWaitingCurrentJob) return;
     currentJobId = jobId;
     currentZipUrl = job.zip_url || `/results/${jobId}/studio-sela-semua-karya.zip`;
+    currentStoryUrl = job.story_url || null;
     document.getElementById('gif-image').src = withCacheBust(job.gif_url);
     const mp4El = document.getElementById('mp4-video');
     if (mp4El) {
@@ -729,17 +758,30 @@
     processing.hidden = true;
     const btnIg = document.getElementById('btn-upload-ig');
     const btnDrive = document.getElementById('btn-upload-drive');
+    const btnIgLabel = btnIg ? btnIg.querySelector('span') : null;
+    const btnDriveLabel = btnDrive ? btnDrive.querySelector('span') : null;
     if (isMobile) {
       document.body.dataset.mobileStep = 'result';
+    }
+    if (isGuestMode) {
+      if (btnDrive) btnDrive.hidden = false;
+      if (btnIg) btnIg.hidden = false;
+      if (btnDriveLabel) btnDriveLabel.textContent = 'QR GOOGLE DRIVE';
+      if (btnIgLabel) btnIgLabel.textContent = 'UPLOAD INSTAGRAM';
+    } else if (isMobile) {
       if (btnIg) btnIg.hidden = false;
       if (btnDrive) btnDrive.hidden = true;
+      if (btnIgLabel) btnIgLabel.textContent = 'BAGIKAN KE INSTAGRAM STORY';
     } else {
       if (btnIg) btnIg.hidden = true;
       if (btnDrive) btnDrive.hidden = false;
+      if (btnDriveLabel) btnDriveLabel.textContent = 'SIMPAN KE GOOGLE DRIVE';
     }
     document.getElementById('result-section').hidden = false;
     if (!isMobile) {
-      notify('Karyamu sudah siap! Link Google Drive juga dikirim ke emailmu.');
+      notify(isGuestMode
+        ? 'Karyamu sudah siap! Gunakan QR Google Drive atau Upload Instagram.'
+        : 'Karyamu sudah siap! Link Google Drive juga dikirim ke emailmu.');
     }
   }
 
@@ -825,6 +867,57 @@
     }
   }
 
+  async function buildStory1080x1920Blob(frameSrc) {
+    if (currentStoryUrl) {
+      try {
+        const res = await fetch(withCacheBust(currentStoryUrl));
+        if (res.ok) return await res.blob();
+      } catch (_) {}
+    }
+    // Client-side fallback: compose 1080x1920 with blurred version of the frame as background
+    const res = await fetch(frameSrc);
+    const srcBlob = await res.blob();
+    const imgUrl = URL.createObjectURL(srcBlob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = imgUrl;
+      });
+      const W = 1080;
+      const H = 1920;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      // Blurred cover background
+      const bgScale = Math.max(W / img.width, H / img.height);
+      const bgW = img.width * bgScale;
+      const bgH = img.height * bgScale;
+      ctx.save();
+      ctx.filter = 'blur(34px)';
+      ctx.drawImage(img, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+      ctx.restore();
+
+      // Subtle dark scrim so sharp foreground pops
+      ctx.fillStyle = 'rgba(18, 18, 18, 0.22)';
+      ctx.fillRect(0, 0, W, H);
+
+      // Centered sharp frame
+      const fgScale = Math.min((W - 96) / img.width, (H - 160) / img.height);
+      const fgW = img.width * fgScale;
+      const fgH = img.height * fgScale;
+      ctx.drawImage(img, (W - fgW) / 2, (H - fgH) / 2, fgW, fgH);
+
+      const outBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+      return outBlob || srcBlob;
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
   async function shareFrameToInstagramStory() {
     const frameImg = document.getElementById('frame-image');
     const src = frameImg ? frameImg.src : '';
@@ -833,9 +926,8 @@
       return;
     }
     try {
-      const res = await fetch(src);
-      const blob = await res.blob();
-      const file = new File([blob], 'pixora-story.jpg', { type: 'image/jpeg' });
+      const blob = await buildStory1080x1920Blob(src);
+      const file = new File([blob], 'pixora-story-1080x1920.jpg', { type: 'image/jpeg' });
 
       // Web Share API Level 2 (Android Chrome & iOS Safari):
       // Pilih "Instagram -> Stories" untuk langsung membuka aplikasi Instagram di mode edit Story!
@@ -847,19 +939,23 @@
         return;
       }
 
-      // Fallback jika browser tidak mendukung file share: simpan foto & buka kamera Story Instagram
+      // Fallback jika browser tidak mendukung file share: simpan foto 1080x1920 & buka kamera Story Instagram
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'pixora-story.jpg';
+      a.download = 'pixora-story-1080x1920.jpg';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => {
-        window.location.href = 'instagram://story-camera';
-      }, 450);
+      if (isMobile) {
+        setTimeout(() => {
+          window.location.href = 'instagram://story-camera';
+        }, 450);
+      } else {
+        notify('Frame Story 1080×1920 siap diunggah ke Instagram!');
+      }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      window.location.href = 'instagram://story-camera';
+      if (isMobile) window.location.href = 'instagram://story-camera';
     }
   }
 
@@ -870,7 +966,7 @@
   }
 
   document.getElementById('btn-upload-ig')?.addEventListener('click', () => {
-    if (isMobile) {
+    if (isMobile || isGuestMode) {
       shareFrameToInstagramStory();
     } else {
       openQrModal();
@@ -907,6 +1003,7 @@
       if (mobileEmailInput) mobileEmailInput.focus();
       return;
     }
+    isGuestMode = false;
     guestEmail = emailVal;
     guestName = emailVal.split('@')[0].replace(/[^a-zA-Z0-9 _.-]/g, ' ').trim().slice(0, 32) || 'Tamu';
     if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
@@ -919,6 +1016,24 @@
       if (content) content.classList.remove('is-leaving');
       setMobileStep('style');
     }, 280);
+  });
+
+  document.getElementById('mobile-guest-btn')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    const content = document.getElementById('mobile-welcome-content');
+    isGuestMode = true;
+    guestEmail = '';
+    guestName = 'Guest';
+    if (guestGreeting) guestGreeting.textContent = 'Halo, Guest';
+
+    if (btn.classList.contains('is-starting')) return;
+    btn.classList.add('is-starting');
+    if (content) content.classList.add('is-leaving');
+    setTimeout(() => {
+      btn.classList.remove('is-starting');
+      if (content) content.classList.remove('is-leaving');
+      setMobileStep('style');
+    }, 260);
   });
 
   document.getElementById('mobile-back-style-btn')?.addEventListener('click', () => {

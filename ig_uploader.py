@@ -136,18 +136,24 @@ def upload_story_to_ig(image_path: str) -> dict:
         cl = _get_client()
         username = os.environ.get('IG_USERNAME', '').strip()
 
-        # Konversi ke JPEG yang kompatibel dengan Instagram (min 1080px lebar)
-        from PIL import Image
+        # Instagram Story: rasio 9:16 (1080×1920) dengan background versi blur dari frame
+        from PIL import Image, ImageFilter, ImageOps
         img = Image.open(image_path).convert('RGB')
 
-        # Instagram Story: rasio 9:16, min 1080×1920 — resize + letterbox
         target_w, target_h = 1080, 1920
+        bg = ImageOps.fit(img, (target_w, target_h), method=Image.LANCZOS)
+        bg = bg.filter(ImageFilter.GaussianBlur(radius=34))
+        dark_overlay = Image.new('RGB', (target_w, target_h), (18, 18, 18))
+        canvas = Image.blend(bg, dark_overlay, alpha=0.22)
+
+        max_fg_w = target_w - 96
+        max_fg_h = target_h - 160
         orig_w, orig_h = img.size
-        scale = min(target_w / orig_w, target_h / orig_h)
+        scale = min(max_fg_w / orig_w, max_fg_h / orig_h)
         new_w = int(orig_w * scale)
         new_h = int(orig_h * scale)
         img_resized = img.resize((new_w, new_h), Image.LANCZOS)
-        canvas = Image.new('RGB', (target_w, target_h), (255, 255, 255))
+
         paste_x = (target_w - new_w) // 2
         paste_y = (target_h - new_h) // 2
         canvas.paste(img_resized, (paste_x, paste_y))

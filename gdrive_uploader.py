@@ -110,6 +110,22 @@ def _google_api_error(exc):
     return detail
 
 
+def _build_friendly_email(guest_name, drive_url=''):
+    """Return a warm, friendly Indonesian email subject and body for Pixora guests."""
+    subject = f'Hai Sobat Pixora! Karya Foto Artistikmu Sudah Siap — {guest_name}'
+    link_block = f'\n{drive_url}\n' if drive_url else ''
+    body = (
+        f'Hai Sobat Pixora ({guest_name})!\n\n'
+        f'Terima kasih karena telah berkreasi bersama kami di Pixora Photobooth!\n'
+        f'Karya foto artistik kamu sudah selesai kami proses dengan penuh warna dan siap untuk disimpan maupun dibagikan ke media sosial.\n\n'
+        f'Yuk, langsung buka dan unduh seluruh hasil fotomu melalui link Google Drive berikut:{link_block}\n'
+        f'Semoga suka dengan hasilnya ya! Jangan lupa bagikan momen serumu dan sampai jumpa lagi di sesi kreasi berikutnya!\n\n'
+        f'Salam hangat & penuh warna,\n'
+        f'Tim Pixora Photobooth'
+    )
+    return subject, body
+
+
 def send_smtp_email(recipient_email, guest_name, drive_url):
     """Send Google Drive link via SMTP if SMTP_USER and SMTP_PASSWORD are set in .env."""
     smtp_user = os.environ.get('SMTP_USER', '').strip()
@@ -122,17 +138,12 @@ def send_smtp_email(recipient_email, guest_name, drive_url):
         import smtplib
         from email.message import EmailMessage
 
+        subject, body = _build_friendly_email(guest_name, drive_url)
         msg = EmailMessage()
-        msg['Subject'] = f'Hasil Foto Artistik Pixora Photobooth — {guest_name}'
+        msg['Subject'] = subject
         msg['From'] = smtp_user
         msg['To'] = recipient_email
-        msg.set_content(
-            f'Halo {guest_name},\n\n'
-            f'Karya foto artistik Pixora Photobooth kamu sudah selesai dirender!\n'
-            f'Silakan buka dan unduh seluruh foto melalui link Google Drive berikut:\n\n'
-            f'{drive_url}\n\n'
-            f'Salam hangat,\nPixora Photobooth'
-        )
+        msg.set_content(body)
         with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=20) as server:
             server.login(smtp_user, smtp_password)
             server.send_message(msg)
@@ -172,10 +183,13 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
     primary = files_payload[0]
     primary_data_url = f"data:{primary['mimeType']};base64,{primary['base64']}"
     ts_filename = f'photobooth_{int(os.path.getmtime(os.path.join(job_path, primary["filename"])))}.png'
+    email_subject, email_body = _build_friendly_email(guest_name)
     payload = {
         'job_id': job_id,
         'guest_name': guest_name,
         'guest_email': (guest_email or '').strip(),
+        'email_subject': email_subject,
+        'email_body': email_body,
         'folder_id': parent_id,
         'filename': ts_filename,
         'mimeType': primary['mimeType'],

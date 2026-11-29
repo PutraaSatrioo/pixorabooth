@@ -15,7 +15,7 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
-from PIL import Image, ImageFont, ImageOps
+from PIL import Image, ImageFilter, ImageFont, ImageOps
 from werkzeug.utils import secure_filename
 
 import gdrive_uploader
@@ -118,21 +118,23 @@ STYLES = [
         ),
     },
     {
-        'id': 'batik',
-        'name': 'Batik',
-        'mood': 'Cream, teal, cobalt and terracotta motifs',
+        'id': 'wayang_nusantara',
+        'name': 'Wayang Nusantara',
+        'mood': 'Gold prada filigree and classical Nusantara heritage',
         'prompt_desc': (
-            'traditional Indonesian Batik tulis textile art style, intricate hand-drawn canting wax-resist '
-            'floral and parang motifs, rich cream, teal, cobalt blue, and terracotta fabric dye patterns'
+            'traditional Indonesian Wayang Nusantara royal painting style, ornate Javanese Wayang Kulit '
+            'and Gunungan ornamental motifs, intricate prada gold leaf filigree, warm soga brown, '
+            'deep indigo, and luminous classic Nusantara heritage canvas brushwork'
         ),
     },
     {
-        'id': 'contoh_hijau',
-        'name': 'Batik 2',
-        'mood': 'Green batik with cream linework',
+        'id': 'tenun_nusantara',
+        'name': 'Tenun Nusantara',
+        'mood': 'Handwoven Songket & Tenun Ikat archipelago motifs',
         'prompt_desc': (
-            'traditional Indonesian green Batik textile painting style, detailed emerald and forest green '
-            'batik cloth adorned with fine cream and golden canting wax linework and ornamental Nusantara motifs'
+            'traditional Indonesian Tenun Ikat and Songket Nusantara woven textile art style, '
+            'intricate archipelago geometric motifs, shimmering royal gold thread, deep crimson, '
+            'terracotta, and indigo handwoven fabric texture with expressive painterly detail'
         ),
     },
 ]
@@ -303,7 +305,7 @@ def _encode_image_data_url(path, max_dim=None, quality=None):
 AI_MODELS = {
     'bonsai': {
         'id': 'bonsai',
-        'label': 'Qwen Image 2.1',
+        'label': 'Pixora AI',
         'model': os.environ.get(
             'BONSAI_IMAGE_MODEL',
             'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked',
@@ -344,12 +346,34 @@ def _extract_image_bytes_from_chat_result(result, session):
     return image_bytes
 
 
+_API_RR_INDEX = 0
+_API_RR_LOCK = threading.Lock()
+
+
+def _get_image_api_endpoints():
+    raw = os.environ.get('IMAGE_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions')
+    endpoints = [u.strip() for u in raw.split(',') if u.strip()]
+    return endpoints or ['https://bifrost.hcm-lab.id/v1/chat/completions']
+
+
+def _next_image_api_endpoints():
+    """Return endpoints rotated round-robin so multiple Colab GPUs share load with automatic failover."""
+    global _API_RR_INDEX
+    endpoints = _get_image_api_endpoints()
+    if len(endpoints) == 1:
+        return endpoints
+    with _API_RR_LOCK:
+        start = _API_RR_INDEX % len(endpoints)
+        _API_RR_INDEX += 1
+    return endpoints[start:] + endpoints[:start]
+
+
 def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='bonsai'):
-    """Bonsai Ternary 4B image-to-image: 1 image_url (photo/grid) + style text prompt."""
+    """Image-to-image API call with round-robin multi-endpoint load balancing & failover."""
     api_key = os.environ.get('IMAGE_API_KEY', '').strip()
     if not api_key:
         raise RuntimeError('IMAGE_API_KEY belum diisi di file .env.')
-    endpoint = os.environ.get('IMAGE_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+    endpoints = _next_image_api_endpoints()
     model_cfg = _resolve_ai_model(ai_model_key)
     timeout = int(os.environ.get('IMAGE_API_TIMEOUT', '180'))
     session = _get_http_session()
@@ -368,7 +392,8 @@ def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key
         },
     }
     last_exc = None
-    for attempt in range(3):
+    for attempt in range(max(3, len(endpoints))):
+        endpoint = endpoints[attempt % len(endpoints)]
         try:
             response = session.post(
                 endpoint,
@@ -381,18 +406,18 @@ def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key
         except requests.HTTPError as exc:
             code = exc.response.status_code if exc.response is not None else 0
             detail = exc.response.text[:600] if exc.response is not None else str(exc)
-            last_exc = RuntimeError('Bonsai API HTTP {}: {}'.format(code or 'Error', detail))
-            if code in (502, 503, 504) and attempt < 2:
-                time.sleep(1.2 * (attempt + 1))
+            last_exc = RuntimeError('Pixora AI HTTP {}: {}'.format(code or 'Error', detail))
+            if (code in (502, 503, 504) or len(endpoints) > 1) and attempt < max(3, len(endpoints)) - 1:
+                time.sleep(1.0 * (attempt + 1))
                 continue
             break
         except (requests.RequestException, ValueError, KeyError) as exc:
-            last_exc = RuntimeError('Bonsai API gagal: {}'.format(exc))
-            if attempt < 2:
-                time.sleep(1.2 * (attempt + 1))
+            last_exc = RuntimeError('Pixora AI gagal: {}'.format(exc))
+            if attempt < max(3, len(endpoints)) - 1:
+                time.sleep(1.0 * (attempt + 1))
                 continue
             break
-    raise last_exc or RuntimeError('Gagal memanggil Bonsai Ternary 4B.')
+    raise last_exc or RuntimeError('Gagal memanggil server Pixora AI.')
 
 
 def _style_desc(style):
@@ -479,6 +504,22 @@ def _precompute_subject_masks(original_paths, selected_indices):
     return masks
 
 
+def _make_story_1080x1920(frame_img):
+    """Compose a 1080x1920 mobile Story image with a blurred version of the frame as background."""
+    target_w, target_h = 1080, 1920
+    rgb_frame = frame_img.convert('RGB')
+    bg = ImageOps.fit(rgb_frame, (target_w, target_h), method=LANCZOS)
+    bg = bg.filter(ImageFilter.GaussianBlur(radius=34))
+    dark_overlay = Image.new('RGB', (target_w, target_h), (18, 18, 18))
+    canvas = Image.blend(bg, dark_overlay, alpha=0.22)
+
+    fg = ImageOps.contain(rgb_frame, (target_w - 96, target_h - 160), method=LANCZOS)
+    paste_x = (target_w - fg.width) // 2
+    paste_y = (target_h - fg.height) // 2
+    canvas.paste(fg, (paste_x, paste_y))
+    return canvas
+
+
 def _make_outputs(job_path, original_paths, styled_paths, selected_indices, guest_name, style=None, precomputed_masks=None):
     # Show each original immediately before its stylized result, in capture order.
     gif_paths = [path for pair in zip(original_paths, styled_paths) for path in pair]
@@ -498,6 +539,11 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
         frame_bg.paste(photo, (left, top), mask_img)
     jpg_bg_path = os.path.join(job_path, 'studio-sela-frame.jpg')
     frame_bg.save(jpg_bg_path, quality=94, optimize=True)
+
+    # 1b. Versi Share Story 1080x1920 (ukuran HP) dengan background blur dari frame
+    story_img = _make_story_1080x1920(frame_bg)
+    story_path = os.path.join(job_path, 'studio-sela-story.jpg')
+    story_img.save(story_path, quality=94, optimize=True)
 
     # 2. Frame latar tema (background foto subjek dihapus & diganti latar tema yang dipilih)
     jpg_nobg_path = None
@@ -556,6 +602,8 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
         if mp4_path and os.path.isfile(mp4_path):
             zipf.write(mp4_path, arcname='studio-sela-musik.mp4')
         zipf.write(jpg_bg_path, arcname='studio-sela-frame-dengan-bg.jpg')
+        if story_path and os.path.isfile(story_path):
+            zipf.write(story_path, arcname='studio-sela-story-1080x1920.jpg')
         if jpg_nobg_path and os.path.isfile(jpg_nobg_path):
             zipf.write(jpg_nobg_path, arcname='studio-sela-frame-latar-tema.jpg')
         # 5 foto asli
@@ -568,7 +616,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
             in_frame = "dengan_frame" if idx in selected_indices else "tanpa_frame"
             zipf.write(st_path, arcname=f'foto_style_{idx + 1:02d}_{in_frame}{ext}')
 
-    return gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, zip_path
+    return gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path
 
 
 def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai'):
@@ -664,8 +712,8 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
         else:
             raise RuntimeError('PHOTOBOOTH_ENGINE harus gatys_cpu atau qwen.')
 
-        _update_progress(job_id, 'Menyusun GIF, MP4 musik, 2 frame foto, dan paket unduhan...', 95)
-        gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, zip_path = _make_outputs(
+        _update_progress(job_id, 'Menyusun GIF, MP4 musik, frame foto, dan paket unduhan...', 95)
+        gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path = _make_outputs(
             job_path, image_paths, styled_paths, selected_indices, guest_name,
             style=style, precomputed_masks=precomputed_masks,
         )
@@ -673,6 +721,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
             'status': 'done',
             'gif': 'studio-sela-loop.gif',
             'frame': 'studio-sela-frame.jpg',
+            'story': 'studio-sela-story.jpg',
             'zip': 'studio-sela-semua-karya.zip',
             'guest_name': guest_name,
             'guest_email': guest_email or '',
@@ -734,7 +783,7 @@ def create_capture():
     selected_value = request.form.get('selected', '')
     guest_name = ' '.join(request.form.get('guest_name', '').split())[:32]
     guest_email = request.form.get('guest_email', '').strip()[:96]
-    if not guest_name and guest_email and '@' in guest_name:
+    if not guest_name and guest_email and '@' in guest_email:
         guest_name = guest_email.split('@', 1)[0][:32]
     style = next((item for item in STYLES if item['id'] == style_id), None)
     if len(images) != 5 or any(not image.filename for image in images):
@@ -780,6 +829,11 @@ def create_capture():
             gif_b64 = 'data:image/gif;base64,' + base64.b64encode(f.read()).decode('ascii')
         with open(os.path.join(job_path, job['frame']), 'rb') as f:
             frame_b64 = 'data:image/jpeg;base64,' + base64.b64encode(f.read()).decode('ascii')
+        story_b64 = None
+        story_file = os.path.join(job_path, job.get('story', 'studio-sela-story.jpg'))
+        if os.path.isfile(story_file):
+            with open(story_file, 'rb') as f:
+                story_b64 = 'data:image/jpeg;base64,' + base64.b64encode(f.read()).decode('ascii')
         return jsonify(
             job_id=job_id,
             status='done',
@@ -787,6 +841,7 @@ def create_capture():
             ai_model=ai_model_key,
             gif_url=gif_b64,
             frame_url=frame_b64,
+            story_url=story_b64,
             drive_url=job.get('drive_url'),
             qr_base64=job.get('qr_base64'),
             email_sent=job.get('email_sent', False),
@@ -810,6 +865,8 @@ def job_status(job_id):
         if 'mp4' in response:
             response['mp4_url'] = '/results/{}/{}'.format(job_id, response['mp4'])
         response['frame_url'] = '/results/{}/{}'.format(job_id, response['frame'])
+        if 'story' in response:
+            response['story_url'] = '/results/{}/{}'.format(job_id, response['story'])
         if 'frame_nobg' in response:
             response['frame_nobg_url'] = '/results/{}/{}'.format(job_id, response['frame_nobg'])
         if 'zip' in response:
