@@ -163,6 +163,7 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
         ('studio-sela-frame.jpg', 'image/jpeg'),
         ('studio-sela-frame-nobg.jpg', 'image/jpeg'),
         ('studio-sela-loop.gif', 'image/gif'),
+        ('studio-sela-musik.mp4', 'video/mp4'),
     ]
     for filename, mimetype in files_to_send:
         file_path = os.path.join(job_path, filename)

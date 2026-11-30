@@ -1,6 +1,7 @@
 """Local photobooth app with classical neural style transfer."""
 import os
 import random
+import re
 import base64
 import json
 import subprocess
@@ -222,15 +223,97 @@ def _get_frame_template():
         return _FRAME_TEMPLATE_CACHE
 
 
-def _make_music_video(job_path, gif_path):
-    if os.environ.get('MUSIC_VIDEO_ENABLED', 'false').strip().lower() not in ('1', 'true', 'yes'):
+_AUDIO_EXTS = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac')
+_GDRIVE_MUSIC_CACHE = None
+_GDRIVE_MUSIC_CACHE_AT = 0.0
+_GDRIVE_MUSIC_LOCK = threading.Lock()
+
+
+def _list_gdrive_public_entries(folder_id):
+    """List (entry_id, title) inside a public Google Drive folder via embeddedfolderview."""
+    resp = _get_http_session().get(
+        f'https://drive.google.com/embeddedfolderview?id={folder_id}#list',
+        timeout=15,
+    )
+    resp.raise_for_status()
+    return re.findall(r'id=["\']entry-([^"\']+)["\'].*?flip-entry-title["\']>([^<]+)<', resp.text, re.S)
+
+
+def _fetch_random_gdrive_music():
+    """Pick and cache a random audio file from MUSIC_GDRIVE_FOLDER_ID (supports nested genre folders)."""
+    global _GDRIVE_MUSIC_CACHE, _GDRIVE_MUSIC_CACHE_AT
+    folder_id = os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC').strip()
+    if not folder_id:
         return None
+    cache_dir = '/tmp/photobooth_music' if os.environ.get('VERCEL') else os.path.join(JOB_DIR, '_music_cache')
+    os.makedirs(cache_dir, exist_ok=True)
+
+    with _GDRIVE_MUSIC_LOCK:
+        now = time.time()
+        if _GDRIVE_MUSIC_CACHE is None or (now - _GDRIVE_MUSIC_CACHE_AT) > 600:
+            tracks = []
+            try:
+                root_entries = _list_gdrive_public_entries(folder_id)
+                for eid, title in root_entries:
+                    if title.lower().endswith(_AUDIO_EXTS):
+                        tracks.append((eid, title))
+                    else:
+                        # Subfolder (e.g. Jazz, Klasik, or future genre folders)
+                        try:
+                            for sub_id, sub_title in _list_gdrive_public_entries(eid):
+                                if sub_title.lower().endswith(_AUDIO_EXTS):
+                                    tracks.append((sub_id, sub_title))
+                        except Exception:
+                            continue
+                if tracks:
+                    _GDRIVE_MUSIC_CACHE = tracks
+                    _GDRIVE_MUSIC_CACHE_AT = now
+            except Exception as exc:
+                print(f'[Music Drive] Gagal membaca folder musik Google Drive: {exc}')
+        tracks = list(_GDRIVE_MUSIC_CACHE or [])
+
+    if not tracks:
+        return None
+
+    file_id, title = random.choice(tracks)
+    safe_name = secure_filename(title) or f'{file_id}.wav'
+    local_path = os.path.join(cache_dir, f'{file_id[:10]}_{safe_name}')
+    if not os.path.isfile(local_path) or os.path.getsize(local_path) < 1024:
+        try:
+            dl = _get_http_session().get(
+                f'https://drive.google.com/uc?export=download&id={file_id}',
+                timeout=30,
+            )
+            dl.raise_for_status()
+            if 'text/html' in dl.headers.get('content-type', '').lower():
+                return None
+            with open(local_path, 'wb') as out_f:
+                out_f.write(dl.content)
+        except Exception as exc:
+            print(f'[Music Drive] Gagal mengunduh {title}: {exc}')
+            return None
+    return local_path
+
+
+def _pick_music_path():
     music_paths = []
     if os.path.isdir(MUSIC_DIR):
         for folder, _, filenames in os.walk(MUSIC_DIR):
-            music_paths.extend(os.path.join(folder, name) for name in filenames
-                               if name.lower().endswith(('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac')))
-    if not music_paths:
+            music_paths.extend(
+                os.path.join(folder, name)
+                for name in filenames
+                if name.lower().endswith(_AUDIO_EXTS)
+            )
+    if music_paths:
+        return random.choice(music_paths)
+    return _fetch_random_gdrive_music()
+
+
+def _make_music_video(job_path, gif_path):
+    if os.environ.get('MUSIC_VIDEO_ENABLED', 'true').strip().lower() not in ('1', 'true', 'yes'):
+        return None
+    music_path = _pick_music_path()
+    if not music_path:
         return None
 
     try:
@@ -238,15 +321,15 @@ def _make_music_video(job_path, gif_path):
     except ImportError:
         return None
 
-    music_path = random.choice(music_paths)
     mp4_path = os.path.join(job_path, 'studio-sela-musik.mp4')
     command = [
         imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error',
         '-ignore_loop', '0', '-i', gif_path,
-        '-i', music_path,
+        '-stream_loop', '-1', '-i', music_path,
         '-t', '15', '-map', '0:v:0', '-map', '1:a:0',
-        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
-        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', mp4_path,
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '24',
+        '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+        '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', mp4_path,
     ]
     try:
         subprocess.run(command, check=True, capture_output=True, text=True)
@@ -939,12 +1022,18 @@ def create_capture():
         if os.path.isfile(story_file):
             with open(story_file, 'rb') as f:
                 story_b64 = 'data:image/jpeg;base64,' + base64.b64encode(f.read()).decode('ascii')
+        mp4_b64 = None
+        mp4_file = os.path.join(job_path, job.get('mp4', 'studio-sela-musik.mp4'))
+        if os.path.isfile(mp4_file) and os.path.getsize(mp4_file) <= 3 * 1024 * 1024:
+            with open(mp4_file, 'rb') as f:
+                mp4_b64 = 'data:video/mp4;base64,' + base64.b64encode(f.read()).decode('ascii')
         return jsonify(
             job_id=job_id,
             status='done',
             style=job.get('style', style['name']),
             ai_model=ai_model_key,
             gif_url=gif_b64,
+            mp4_url=mp4_b64,
             frame_url=frame_b64,
             story_url=story_b64,
             drive_url=job.get('drive_url'),
