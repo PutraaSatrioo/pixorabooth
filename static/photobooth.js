@@ -29,6 +29,7 @@
   let guestName = 'UNESA';
   let guestEmail = '';
   let isGuestMode = false;
+  let nesamateSession = null;
   let isDefaultName = true;
   let currentJobId = null;
   let currentZipUrl = null;
@@ -701,6 +702,11 @@
       form.append('selected', Array.from(selectedForFrame).sort((a, b) => a - b).join(','));
       form.append('guest_name', guestName);
       form.append('guest_email', guestEmail);
+      if (nesamateSession) {
+        form.append('nesamate_token', nesamateSession.token || '');
+        if (nesamateSession.visitor_id != null) form.append('nesamate_visitor_id', String(nesamateSession.visitor_id));
+        if (nesamateSession.post_id != null) form.append('nesamate_post_id', String(nesamateSession.post_id));
+      }
 
       const res = await fetch('/api/captures', { method: 'POST', body: form });
       const data = await res.json();
@@ -1241,6 +1247,58 @@
     }
   }
 
+  async function verifyNesaMateTokenFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const token = (params.get('t') || '').trim();
+    if (!token) return;
+
+    notify('Memverifikasi sesi NesaMate...');
+    try {
+      const res = await fetch('/api/nesamate/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        notify(data.error || 'Token NesaMate tidak valid. Silakan login manual atau sebagai Guest.');
+        return;
+      }
+
+      nesamateSession = {
+        token,
+        visitor_id: data.visitor_id,
+        post_id: data.post_id,
+        display_name: data.display_name || '',
+        email: data.email || '',
+      };
+      isGuestMode = false;
+      guestEmail = nesamateSession.email;
+      guestName = (nesamateSession.display_name || (guestEmail ? guestEmail.split('@')[0] : '') || 'Sobat Pixora').slice(0, 32);
+      if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+
+      const nameInput = document.getElementById('guest-name');
+      if (nameInput) nameInput.value = guestName;
+      const mobileEmailInput = document.getElementById('mobile-guest-email');
+      if (mobileEmailInput && guestEmail) mobileEmailInput.value = guestEmail;
+
+      if (isMobile) {
+        setMobileStep('style');
+      } else {
+        if (video && cameraFrame && video.parentElement !== cameraFrame) {
+          cameraFrame.prepend(video);
+        }
+        if (video) video.hidden = !cameraStream;
+        if (placeholder) placeholder.hidden = !!cameraStream;
+        document.getElementById('welcome-screen').hidden = true;
+        document.getElementById('photobooth-app').hidden = false;
+      }
+      notify(`Halo, ${guestName}! Login NesaMate berhasil.`);
+    } catch (_) {
+      notify('Gagal verifikasi NesaMate. Kamu tetap bisa login manual atau sebagai Guest.');
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Initialization
   // ---------------------------------------------------------------------------
@@ -1256,4 +1314,5 @@
     loadSibiModel();
   }
   startCamera();
+  verifyNesaMateTokenFromUrl();
 })();

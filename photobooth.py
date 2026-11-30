@@ -285,6 +285,71 @@ def _get_http_session():
         return _HTTP_SESSION
 
 
+def _nesamate_config():
+    base_url = os.environ.get('NESAMATE_BASE_URL', 'https://nesamate.vercel.app').strip().rstrip('/')
+    pos_key = os.environ.get('NESAMATE_POS_KEY', '').strip()
+    return base_url, pos_key
+
+
+def _nesamate_verify_token(token):
+    """Verify NesaMate visitor token server-side so NESAMATE_POS_KEY never leaks to browser."""
+    clean_token = (token or '').strip()
+    if not clean_token:
+        return {'valid': False, 'error': 'Token kosong.'}
+    base_url, pos_key = _nesamate_config()
+    if not pos_key:
+        return {'valid': False, 'error': 'NESAMATE_POS_KEY belum diatur di server.'}
+    try:
+        resp = _get_http_session().post(
+            f'{base_url}/api/pos/verify',
+            json={'token': clean_token},
+            headers={'Content-Type': 'application/json', 'x-pos-key': pos_key},
+            timeout=10,
+        )
+        data = resp.json() if resp.content else {}
+        if not resp.ok or not data.get('valid'):
+            return {'valid': False, 'error': data.get('error') or f'Verifikasi gagal (HTTP {resp.status_code}).'}
+        return {
+            'valid': True,
+            'visitor_id': data.get('visitor_id'),
+            'post_id': data.get('post_id'),
+            'display_name': (data.get('display_name') or '').strip(),
+            'email': (data.get('email') or '').strip(),
+        }
+    except Exception as exc:
+        return {'valid': False, 'error': f'Gagal menghubungi NesaMate: {exc}'}
+
+
+def _nesamate_send_completed_event(nesamate_ctx, job_id, drive_url=None):
+    """Report completed photo session back to NesaMate POS dashboard (best-effort, non-blocking)."""
+    if not nesamate_ctx:
+        return False
+    base_url, pos_key = _nesamate_config()
+    if not pos_key:
+        return False
+    payload = {
+        'event_type': 'completed',
+        'token': nesamate_ctx.get('token', ''),
+        'visitor_id': nesamate_ctx.get('visitor_id'),
+        'post_id': nesamate_ctx.get('post_id'),
+        'display_name': nesamate_ctx.get('display_name', ''),
+        'email': nesamate_ctx.get('email', ''),
+        'job_id': job_id,
+        'drive_url': drive_url or '',
+    }
+    try:
+        resp = _get_http_session().post(
+            f'{base_url}/api/pos/event',
+            json=payload,
+            headers={'Content-Type': 'application/json', 'x-pos-key': pos_key},
+            timeout=10,
+        )
+        return resp.ok
+    except Exception as exc:
+        print(f'[NesaMate] Gagal mengirim event completed untuk job {job_id}: {exc}')
+        return False
+
+
 def _encode_pil_data_url(image, quality=None):
     if quality is None:
         quality = int(os.environ.get('IMAGE_API_JPEG_QUALITY', '82'))
@@ -620,7 +685,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
     return gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path
 
 
-def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None):
+def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None, nesamate_ctx=None):
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
@@ -745,6 +810,11 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
                 done_payload['email_sent'] = drive_res.get('email_sent', False)
                 done_payload['email_sent_to'] = drive_res.get('email_sent_to')
 
+        if nesamate_ctx:
+            done_payload['nesamate_reported'] = _nesamate_send_completed_event(
+                nesamate_ctx, job_id, drive_url=done_payload.get('drive_url')
+            )
+
         with JOBS_LOCK:
             JOBS[job_id].update(done_payload)
     except Exception as exc:
@@ -776,6 +846,14 @@ def sibi_model_weights():
     return send_from_directory(os.path.dirname(model_path), os.path.basename(model_path))
 
 
+@app.post('/api/nesamate/verify')
+def nesamate_verify():
+    body = request.get_json(silent=True) or {}
+    token = body.get('token') or request.form.get('token') or ''
+    result = _nesamate_verify_token(token)
+    return jsonify(result), (200 if result.get('valid') else 401)
+
+
 @app.post('/api/captures')
 def create_capture():
     images = request.files.getlist('photos')
@@ -789,6 +867,26 @@ def create_capture():
         steps = None
     guest_name = ' '.join(request.form.get('guest_name', '').split())[:32]
     guest_email = request.form.get('guest_email', '').strip()[:96]
+    nesamate_token = request.form.get('nesamate_token', '').strip()[:256]
+    nesamate_visitor_id = request.form.get('nesamate_visitor_id', '').strip()
+    nesamate_post_id = request.form.get('nesamate_post_id', '').strip()
+    nesamate_ctx = None
+    if nesamate_token or nesamate_visitor_id:
+        try:
+            vid = int(nesamate_visitor_id) if nesamate_visitor_id else None
+        except ValueError:
+            vid = nesamate_visitor_id or None
+        try:
+            pid = int(nesamate_post_id) if nesamate_post_id else None
+        except ValueError:
+            pid = nesamate_post_id or None
+        nesamate_ctx = {
+            'token': nesamate_token,
+            'visitor_id': vid,
+            'post_id': pid,
+            'display_name': guest_name,
+            'email': guest_email,
+        }
     if not guest_name and guest_email and '@' in guest_email:
         guest_name = guest_email.split('@', 1)[0][:32]
     style = next((item for item in STYLES if item['id'] == style_id), None)
@@ -826,7 +924,8 @@ def create_capture():
         }
     if os.environ.get('VERCEL'):
         run_job(job_id, image_paths, selected_indices, style, guest_name,
-                guest_email=guest_email, ai_model_key=ai_model_key, steps=steps)
+                guest_email=guest_email, ai_model_key=ai_model_key, steps=steps,
+                nesamate_ctx=nesamate_ctx)
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -854,7 +953,7 @@ def create_capture():
             email_sent_to=job.get('email_sent_to') or guest_email,
         ), 200
     threading.Thread(target=run_job,
-                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key, steps),
+                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key, steps, nesamate_ctx),
                      daemon=True).start()
     return jsonify(job_id=job_id), 202
 
