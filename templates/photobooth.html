@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='39') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='40') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -302,11 +302,12 @@
             </div>
             <p class="deliverable-label">GIF ANIMASI &middot; BEFORE + AFTER</p>
           </article>
-          <article class="deliverable-card" hidden>
+          <article class="deliverable-card" id="mp4-card" hidden>
             <div class="deliverable-media video-preview">
-              <video id="mp4-video" controls playsinline loop preload="metadata"></video>
+              <video id="mp4-video" controls playsinline loop preload="auto"></video>
             </div>
             <p class="deliverable-label">VIDEO MP4 &middot; 15 DETIK + MUSIK</p>
+            <a id="mp4-download-btn" class="mp4-download-btn" href="#" download="pixora-musik-15s.mp4" hidden>UNDUH VIDEO MP4</a>
           </article>
           <article class="deliverable-card">
             <div class="deliverable-media frame-preview">
@@ -434,6 +435,6 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script>window.PIXORA_FRAMES = {{ frames_by_category | tojson }};</script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='31') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='32') }}"></script>
 </body>
 </html>

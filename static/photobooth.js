@@ -801,12 +801,21 @@
     currentStoryUrl = job.story_url || null;
     document.getElementById('gif-image').src = withCacheBust(job.gif_url);
     const mp4El = document.getElementById('mp4-video');
+    const mp4Dl = document.getElementById('mp4-download-btn');
     if (mp4El) {
       if (job.mp4_url) {
-        mp4El.src = withCacheBust(job.mp4_url);
+        const mp4Src = withCacheBust(job.mp4_url);
+        mp4El.src = mp4Src;
+        mp4El.load();
         mp4El.closest('.deliverable-card')?.removeAttribute('hidden');
+        if (mp4Dl) {
+          mp4Dl.href = mp4Src;
+          mp4Dl.hidden = false;
+        }
       } else {
+        mp4El.removeAttribute('src');
         mp4El.closest('.deliverable-card')?.setAttribute('hidden', '');
+        if (mp4Dl) mp4Dl.hidden = true;
       }
     }
     document.getElementById('frame-image').src = withCacheBust(job.frame_url);
