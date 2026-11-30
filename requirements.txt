@@ -6,3 +6,4 @@ requests>=2.31.0
 qrcode>=7.4.2
 google-api-python-client>=2.100.0
 google-auth-oauthlib>=1.2.0
+imageio-ffmpeg>=0.4.9
