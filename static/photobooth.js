@@ -24,6 +24,8 @@
   let captureSequenceActive = false;
   let activeStyleId = 'vg_starry_night';
   let activeStyleName = 'Starry Night';
+  let activeStyleFrameCategory = 'Eropa';
+  let selectedFrameId = '';
   let selectedAiModel = 'bonsai';
   let selectedSteps = 4;
   let guestName = 'UNESA';
@@ -434,6 +436,8 @@
         const styleName = card.dataset.name || card.querySelector('.style-name')?.textContent || styleId;
         activeStyleId = styleId;
         activeStyleName = styleName;
+        activeStyleFrameCategory = card.dataset.frameCategory || 'Eropa';
+        selectedFrameId = '';
 
         styleCards.forEach(c => {
           c.classList.remove('selected', 'style-popping');
@@ -632,6 +636,52 @@
     });
 
     updatePickerStatus();
+    renderFramePicker();
+  }
+
+  function renderFramePicker() {
+    const section = document.getElementById('frame-picker-section');
+    const grid = document.getElementById('frame-picker-grid');
+    const badge = document.getElementById('frame-category-badge');
+    if (!section || !grid) return;
+
+    const allFrames = window.PIXORA_FRAMES || {};
+    let category = activeStyleFrameCategory || 'Eropa';
+    let items = allFrames[category];
+    if (!items || !items.length) {
+      const firstKey = Object.keys(allFrames)[0];
+      category = firstKey || category;
+      items = firstKey ? allFrames[firstKey] : [];
+    }
+    if (!items || !items.length) {
+      section.hidden = true;
+      selectedFrameId = '';
+      return;
+    }
+
+    section.hidden = false;
+    if (badge) badge.textContent = category.toUpperCase();
+    if (!items.some(f => f.id === selectedFrameId)) {
+      selectedFrameId = items[0].id;
+    }
+
+    grid.replaceChildren();
+    items.forEach(frame => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'frame-choice' + (frame.id === selectedFrameId ? ' selected' : '');
+      btn.innerHTML = `
+        <img src="${frame.url}" alt="${frame.label}" loading="lazy">
+        <span class="frame-choice-label">${frame.label}</span>
+        <span class="frame-choice-check">✓</span>
+      `;
+      btn.addEventListener('click', () => {
+        selectedFrameId = frame.id;
+        grid.querySelectorAll('.frame-choice').forEach(el => el.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+      grid.appendChild(btn);
+    });
   }
 
   function updatePickerStatus() {
@@ -697,6 +747,7 @@
         form.append('photos', photo.blob, photo.name || `capture_${idx + 1}.jpg`);
       });
       form.append('style', activeStyleId);
+      if (selectedFrameId) form.append('frame', selectedFrameId);
       form.append('ai_model', selectedAiModel);
       form.append('steps', String(selectedSteps));
       form.append('selected', Array.from(selectedForFrame).sort((a, b) => a - b).join(','));

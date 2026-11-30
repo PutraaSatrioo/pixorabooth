@@ -42,6 +42,7 @@ def _load_local_env():
 
 _load_local_env()
 STYLE_DIR = os.path.join(ROOT, 'data', 'style-images')
+FRAME_DIR = os.path.join(ROOT, 'frame')
 JOB_DIR = '/tmp/photobooth' if os.environ.get('VERCEL') else os.path.join(ROOT, 'data', 'photobooth')
 MUSIC_DIR = os.path.join(ROOT, 'music')
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -49,6 +50,7 @@ STYLES = [
     {
         'id': 'vg_starry_night',
         'name': 'Starry Night',
+        'frame_category': 'Eropa',
         'mood': 'Swirling, luminous brushstrokes',
         'prompt_desc': (
             'Vincent van Gogh Starry Night oil painting style, thick swirling impasto brushstrokes, '
@@ -58,6 +60,7 @@ STYLES = [
     {
         'id': 'candy',
         'name': 'Candy',
+        'frame_category': 'Eropa',
         'mood': 'Bold color and playful texture',
         'prompt_desc': (
             'vibrant pop-art Candy oil painting style, bold saturated neon magenta, electric cyan, '
@@ -67,6 +70,7 @@ STYLES = [
     {
         'id': 'mosaic',
         'name': 'Mosaic',
+        'frame_category': 'Eropa',
         'mood': 'Colorful, tiled geometry',
         'prompt_desc': (
             'stained-glass Mosaic artwork style, intricate colorful geometric ceramic tiles, '
@@ -76,6 +80,7 @@ STYLES = [
     {
         'id': 'udnie',
         'name': 'Udnie',
+        'frame_category': 'Eropa',
         'mood': 'Energetic modernist shapes',
         'prompt_desc': (
             'Francis Picabia Udnie cubist abstract modernist oil painting style, dynamic overlapping '
@@ -85,6 +90,7 @@ STYLES = [
     {
         'id': 'wave_crop',
         'name': 'The Wave',
+        'frame_category': 'Eropa',
         'mood': 'Rolling blues and expressive lines',
         'prompt_desc': (
             'Hokusai The Great Wave off Kanagawa ukiyo-e Japanese woodblock print style, Prussian blue '
@@ -94,6 +100,7 @@ STYLES = [
     {
         'id': 'ben_giles',
         'name': 'Ben Giles',
+        'frame_category': 'Eropa',
         'mood': 'Dreamlike collage colors',
         'prompt_desc': (
             'Ben Giles surreal botanical collage art style, dreamlike vintage floral cutouts, '
@@ -103,6 +110,7 @@ STYLES = [
     {
         'id': 'vg_la_cafe',
         'name': 'La Café',
+        'frame_category': 'Eropa',
         'mood': 'Warm post-impressionist city light',
         'prompt_desc': (
             'Vincent van Gogh Cafe Terrace at Night oil painting style, glowing warm amber and sulfur-yellow '
@@ -112,6 +120,7 @@ STYLES = [
     {
         'id': 'flowers_crop',
         'name': 'Flowers',
+        'frame_category': 'Eropa',
         'mood': 'Soft floral color fields',
         'prompt_desc': (
             'impressionist blooming garden oil painting style, soft pastel rose pink, lavender, '
@@ -121,6 +130,7 @@ STYLES = [
     {
         'id': 'wayang_nusantara',
         'name': 'Wayang Nusantara',
+        'frame_category': 'Nusantara',
         'mood': 'Gold prada filigree and classical Nusantara heritage',
         'prompt_desc': (
             'traditional Indonesian Wayang Nusantara royal painting style, ornate Javanese Wayang Kulit '
@@ -131,6 +141,7 @@ STYLES = [
     {
         'id': 'tenun_nusantara',
         'name': 'Tenun Nusantara',
+        'frame_category': 'Nusantara',
         'mood': 'Handwoven Songket & Tenun Ikat archipelago motifs',
         'prompt_desc': (
             'traditional Indonesian Tenun Ikat and Songket Nusantara woven textile art style, '
@@ -167,60 +178,124 @@ def _cover_image(image, size):
     return ImageOps.fit(image.convert('RGB'), size, method=LANCZOS)
 
 
-def _green_frame_slots(frame_image):
-    """Find the three green photo placeholders in the supplied frame artwork."""
+def _extract_three_slots_from_mask(mask, width, min_row_cov=0.25, min_slot_h=120):
+    """Extract 3 bounding boxes from a boolean placeholder mask."""
     import numpy as np
 
-    arr = np.asarray(frame_image.convert('RGB'), dtype=np.float64)
-    width = arr.shape[1]
-    green_mask = (arr[:, :, 1] > 140) & (arr[:, :, 1] > arr[:, :, 0] * 1.35) & (
-        arr[:, :, 1] > arr[:, :, 2] * 1.2
-    )
-    green_rows = np.flatnonzero(green_mask.sum(axis=1) > width * 0.25)
-
+    hit_rows = np.flatnonzero(mask.sum(axis=1) > width * min_row_cov)
     row_groups = []
-    for y in green_rows.tolist():
+    for y in hit_rows.tolist():
         if not row_groups or y > row_groups[-1][-1] + 1:
             row_groups.append([y])
         else:
             row_groups[-1].append(y)
 
+    # Filter out tiny artifacts (e.g. clouds/text) when looking for the 3 large photo boxes
+    big_groups = [g for g in row_groups if (g[-1] - g[0] + 1) >= min_slot_h]
     slots = []
-    for rows in row_groups:
-        xs = np.flatnonzero(green_mask[rows[0]:rows[-1] + 1].any(axis=0))
+    for rows in big_groups:
+        y0, y1 = rows[0], rows[-1] + 1
+        col_cov = mask[y0:y1, :].sum(axis=0) > (y1 - y0) * 0.45
+        xs = np.flatnonzero(col_cov)
         if xs.size:
-            slots.append((int(xs[0]), int(rows[0]), int(xs[-1]) + 1, int(rows[-1]) + 1))
-    if len(slots) != 3:
-        raise RuntimeError('Frame harus memiliki tepat 3 area foto berwarna hijau.')
+            slots.append((int(xs[0]), int(y0), int(xs[-1]) + 1, int(y1)))
     return slots
 
 
-_FRAME_TEMPLATE_CACHE = None
+def _detect_frame_slots_and_masks(frame_image):
+    """Detect 3 photo placeholder slots (supports green-screen, white-box, or transparent PNG frames)."""
+    import numpy as np
+
+    rgba = frame_image.convert('RGBA')
+    rgba_arr = np.asarray(rgba, dtype=np.float64)
+    rgb = rgba_arr[:, :, :3]
+    alpha = rgba_arr[:, :, 3]
+    height, width = rgb.shape[:2]
+
+    candidates = [
+        # 1. Green placeholder boxes (e.g. Eropa/1.png, Nusantara/1 (3).png)
+        ((rgb[:, :, 1] > 140) & (rgb[:, :, 1] > rgb[:, :, 0] * 1.35) & (rgb[:, :, 1] > rgb[:, :, 2] * 1.2), 0.25, 100),
+        # 2. Transparent cutout boxes
+        (alpha < 128, 0.25, 100),
+        # 3. White/off-white placeholder boxes (e.g. Nusantara/1 (1).png, Nusantara/1 (2).png)
+        ((rgb[:, :, 0] > 225) & (rgb[:, :, 1] > 225) & (rgb[:, :, 2] > 225), 0.45, 150),
+    ]
+    for mask, min_cov, min_h in candidates:
+        slots = _extract_three_slots_from_mask(mask, width, min_row_cov=min_cov, min_slot_h=min_h)
+        if len(slots) == 3:
+            slot_masks = [
+                Image.fromarray((mask[top:bottom, left:right] * 255).astype(np.uint8), mode='L')
+                for left, top, right, bottom in slots
+            ]
+            return slots, slot_masks
+    raise RuntimeError('Frame harus memiliki tepat 3 area foto (hijau, putih, atau transparan).')
+
+
+def _list_frames_by_category():
+    """Scan frame/<Category>/* dynamically and return dict of category -> list of frame metadata."""
+    categories = {}
+    if not os.path.isdir(FRAME_DIR):
+        return categories
+    for entry in sorted(os.listdir(FRAME_DIR)):
+        full = os.path.join(FRAME_DIR, entry)
+        if os.path.isdir(full):
+            items = []
+            idx = 1
+            for fname in sorted(os.listdir(full)):
+                ext = os.path.splitext(fname)[1].lower()
+                if ext not in ALLOWED_EXTENSIONS:
+                    continue
+                rel = f'{entry}/{fname}'
+                items.append({
+                    'id': rel,
+                    'label': f'{entry} #{idx}',
+                    'category': entry,
+                    'url': f'/frames/{rel}',
+                })
+                idx += 1
+            if items:
+                categories[entry] = items
+    return categories
+
+
+def _resolve_frame_path(frame_rel_path=None, style=None):
+    """Resolve a safe absolute path inside FRAME_DIR for the requested frame or style category."""
+    frames_map = _list_frames_by_category()
+    if frame_rel_path:
+        norm = frame_rel_path.replace('\\', '/').lstrip('/')
+        candidate = os.path.abspath(os.path.join(FRAME_DIR, norm))
+        if candidate.startswith(os.path.abspath(FRAME_DIR) + os.sep) and os.path.isfile(candidate):
+            return candidate
+
+    # Fallback: first frame in the style's frame_category, then any available frame
+    cat = (style or {}).get('frame_category') if isinstance(style, dict) else None
+    if cat and frames_map.get(cat):
+        return os.path.join(FRAME_DIR, frames_map[cat][0]['id'])
+    for items in frames_map.values():
+        if items:
+            return os.path.join(FRAME_DIR, items[0]['id'])
+    legacy = os.path.join(FRAME_DIR, '1.png')
+    if os.path.isfile(legacy):
+        return legacy
+    raise RuntimeError('Tidak ada template frame yang ditemukan di folder frame/.')
+
+
+_FRAME_TEMPLATE_CACHE = {}
 _FRAME_TEMPLATE_LOCK = threading.Lock()
 
 
-def _get_frame_template():
-    """Load and cache frame/1.png, its 3 slots, and binary Pillow masks."""
-    global _FRAME_TEMPLATE_CACHE
+def _get_frame_template(frame_rel_path=None, style=None):
+    """Load and cache the selected frame template, its 3 slots, and binary Pillow masks."""
+    frame_path = _resolve_frame_path(frame_rel_path, style=style)
     with _FRAME_TEMPLATE_LOCK:
-        if _FRAME_TEMPLATE_CACHE is None:
-            import numpy as np
-
-            frame_path = os.path.join(ROOT, 'frame', '1.png')
-            if not os.path.isfile(frame_path):
-                raise RuntimeError('Template frame tidak ditemukan: frame/1.png')
-            source_frame = Image.open(frame_path).convert('RGB')
-            slots = _green_frame_slots(source_frame)
-            arr = np.asarray(source_frame, dtype=np.float64)
-            green_mask = (arr[:, :, 1] > 140) & (arr[:, :, 1] > arr[:, :, 0] * 1.35) & (
-                arr[:, :, 1] > arr[:, :, 2] * 1.2
-            )
-            slot_masks = [
-                Image.fromarray((green_mask[top:bottom, left:right] * 255).astype(np.uint8), mode='L')
-                for left, top, right, bottom in slots
-            ]
-            _FRAME_TEMPLATE_CACHE = (source_frame, slots, slot_masks)
-        return _FRAME_TEMPLATE_CACHE
+        cached = _FRAME_TEMPLATE_CACHE.get(frame_path)
+        if cached is None:
+            raw_img = Image.open(frame_path)
+            slots, slot_masks = _detect_frame_slots_and_masks(raw_img)
+            source_frame = raw_img.convert('RGB')
+            cached = (source_frame, slots, slot_masks)
+            _FRAME_TEMPLATE_CACHE[frame_path] = cached
+        return cached
 
 
 _AUDIO_EXTS = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac')
@@ -635,14 +710,14 @@ def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key=
         rendered_rgb.crop(crop_box).save(output_path, format='PNG')
 
 
-def _precompute_subject_masks(original_paths, selected_indices):
+def _precompute_subject_masks(original_paths, selected_indices, frame_rel_path=None, style=None):
     """Compute rembg alpha masks for selected slots on CPU while cloud rendering runs."""
     try:
         import rembg
     except ImportError:
         return None
 
-    _, slots, _ = _get_frame_template()
+    _, slots, _ = _get_frame_template(frame_rel_path=frame_rel_path, style=style)
     rembg_sess = _get_rembg_session()
     masks = {}
     for photo_index, (left, top, right, bottom) in zip(selected_indices, slots):
@@ -669,7 +744,7 @@ def _make_story_1080x1920(frame_img):
     return canvas
 
 
-def _make_outputs(job_path, original_paths, styled_paths, selected_indices, guest_name, style=None, precomputed_masks=None):
+def _make_outputs(job_path, original_paths, styled_paths, selected_indices, guest_name, style=None, precomputed_masks=None, frame_rel_path=None):
     # Show each original immediately before its stylized result, in capture order.
     gif_paths = [path for pair in zip(original_paths, styled_paths) for path in pair]
     gif_frames = [_cover_image(Image.open(path), (480, 360)) for path in gif_paths]
@@ -678,7 +753,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
                        duration=650, loop=0, optimize=True)
     mp4_path = _make_music_video(job_path, gif_path)
 
-    source_frame, slots, slot_masks = _get_frame_template()
+    source_frame, slots, slot_masks = _get_frame_template(frame_rel_path=frame_rel_path, style=style)
 
     # 1. Frame dengan Background
     frame_bg = source_frame.copy()
@@ -768,7 +843,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
     return gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path
 
 
-def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None, nesamate_ctx=None):
+def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None, nesamate_ctx=None, frame_rel_path=None):
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
@@ -785,7 +860,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
             if api_mode == 'grid' and 1 <= total <= 6:
                 _update_progress(job_id, 'Mengirim {} foto sekaligus ke {}...'.format(total, ai_label), 15)
                 with ThreadPoolExecutor(max_workers=2) as executor:
-                    mask_future = executor.submit(_precompute_subject_masks, image_paths, selected_indices)
+                    mask_future = executor.submit(_precompute_subject_masks, image_paths, selected_indices, frame_rel_path, style)
                     grid_future = executor.submit(
                         _generate_batch_grid_via_api, image_paths, style, styled_paths, model_cfg['id'], steps
                     )
@@ -801,7 +876,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
                 _update_progress(job_id, 'Mengirim foto ke {} (1/{})...'.format(ai_label, total), 10)
                 completed = 0
                 with ThreadPoolExecutor(max_workers=max_workers + 1) as executor:
-                    mask_future = executor.submit(_precompute_subject_masks, image_paths, selected_indices)
+                    mask_future = executor.submit(_precompute_subject_masks, image_paths, selected_indices, frame_rel_path, style)
                     future_to_idx = {}
                     for index, image_path in enumerate(image_paths):
                         output_path = os.path.join(processed_dir, 'portrait_{:02d}.png'.format(index + 1))
@@ -864,7 +939,7 @@ def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_emai
         _update_progress(job_id, 'Menyusun GIF, MP4 musik, frame foto, dan paket unduhan...', 95)
         gif_path, mp4_path, jpg_bg_path, jpg_nobg_path, story_path, zip_path = _make_outputs(
             job_path, image_paths, styled_paths, selected_indices, guest_name,
-            style=style, precomputed_masks=precomputed_masks,
+            style=style, precomputed_masks=precomputed_masks, frame_rel_path=frame_rel_path,
         )
         done_payload = {
             'status': 'done',
@@ -913,12 +988,17 @@ def _update_progress(job_id, phase, pct):
 
 @app.get('/')
 def index():
-    return render_template('photobooth.html', styles=STYLES)
+    return render_template('photobooth.html', styles=STYLES, frames_by_category=_list_frames_by_category())
 
 
 @app.get('/styles/<path:filename>')
 def style_image(filename):
     return send_from_directory(STYLE_DIR, filename)
+
+
+@app.get('/frames/<path:filename>')
+def frame_image(filename):
+    return send_from_directory(FRAME_DIR, filename)
 
 
 @app.get('/api/sibi/model')
@@ -941,6 +1021,7 @@ def nesamate_verify():
 def create_capture():
     images = request.files.getlist('photos')
     style_id = request.form.get('style')
+    frame_rel_path = request.form.get('frame', '').strip() or None
     ai_model_key = 'bonsai'
     selected_value = request.form.get('selected', '')
     raw_steps = request.form.get('steps', '').strip()
@@ -1008,7 +1089,7 @@ def create_capture():
     if os.environ.get('VERCEL'):
         run_job(job_id, image_paths, selected_indices, style, guest_name,
                 guest_email=guest_email, ai_model_key=ai_model_key, steps=steps,
-                nesamate_ctx=nesamate_ctx)
+                nesamate_ctx=nesamate_ctx, frame_rel_path=frame_rel_path)
         with JOBS_LOCK:
             job = dict(JOBS.get(job_id, {}))
         if job.get('status') == 'error':
@@ -1042,7 +1123,7 @@ def create_capture():
             email_sent_to=job.get('email_sent_to') or guest_email,
         ), 200
     threading.Thread(target=run_job,
-                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key, steps, nesamate_ctx),
+                     args=(job_id, image_paths, selected_indices, style, guest_name, guest_email, ai_model_key, steps, nesamate_ctx, frame_rel_path),
                      daemon=True).start()
     return jsonify(job_id=job_id), 202
 

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='38') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='39') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -251,7 +251,7 @@
           </div>
           <div class="style-grid" id="style-grid">
             {% for style in styles %}
-            <button class="style-card" type="button" data-style="{{ style.id }}" data-name="{{ style.name }}" aria-pressed="false">
+            <button class="style-card" type="button" data-style="{{ style.id }}" data-name="{{ style.name }}" data-frame-category="{{ style.frame_category }}" aria-pressed="false">
               <div class="style-thumb">
                 <img src="{{ url_for('style_image', filename=style.id + '.jpg') }}?v=3" alt="{{ style.name }}" loading="lazy">
                 <span class="check-badge">&#10003;</span>
@@ -273,6 +273,13 @@
           <span class="selection-count-badge" id="selection-count">0 / 3 DIPILIH</span>
         </div>
         <div class="capture-grid" id="capture-grid"></div>
+        <div class="frame-picker-section" id="frame-picker-section">
+          <div class="frame-picker-header">
+            <span class="frame-picker-title">PILIH FRAME <small id="frame-category-badge">EROPA</small></span>
+            <span class="frame-picker-hint">Frame menyesuaikan gaya seni yang kamu pilih</span>
+          </div>
+          <div class="frame-picker-grid" id="frame-picker-grid"></div>
+        </div>
         <div class="picker-actions">
           <button class="done-bar-button confirm-selection" id="confirm-selection" type="button" disabled>
             <span>LANJUTKAN DENGAN 3 FOTO (0/3)</span>
@@ -426,6 +433,7 @@
   <!-- Toast Notification -->
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="{{ url_for('static', filename='photobooth.js', v='30') }}"></script>
+  <script>window.PIXORA_FRAMES = {{ frames_by_category | tojson }};</script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='31') }}"></script>
 </body>
 </html>
