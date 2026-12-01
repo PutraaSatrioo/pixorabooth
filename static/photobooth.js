@@ -413,14 +413,14 @@
       pill.addEventListener('click', () => {
         if (captureSequenceActive) return;
         const val = parseInt(pill.dataset.steps, 10);
-        if (!Number.isFinite(val) || val < 1 || val > 4) return;
+        if (!Number.isFinite(val) || val < 2 || val > 4) return;
         selectedSteps = val;
         pills.forEach(p => {
           const isActive = p === pill;
           p.classList.toggle('active', isActive);
           p.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
-        notify(`Jumlah step diatur ke ${selectedSteps} step.`);
+        notify(`Step dipilih: ${pill.textContent} (${selectedSteps} step render).`);
       });
     });
   }
@@ -645,6 +645,13 @@
     const badge = document.getElementById('frame-category-badge');
     if (!section || !grid) return;
 
+    // Desktop: tidak ada pemilihan frame, backend memilih acak dari folder sesuai style
+    if (!isMobile) {
+      section.hidden = true;
+      selectedFrameId = '';
+      return;
+    }
+
     const allFrames = window.PIXORA_FRAMES || {};
     let category = activeStyleFrameCategory || 'Eropa';
     let items = allFrames[category];
@@ -799,7 +806,15 @@
     currentJobId = jobId;
     currentZipUrl = job.zip_url || `/results/${jobId}/studio-sela-semua-karya.zip`;
     currentStoryUrl = job.story_url || null;
-    document.getElementById('gif-image').src = withCacheBust(job.gif_url);
+
+    const gifSrc = withCacheBust(job.gif_url);
+    document.getElementById('gif-image').src = gifSrc;
+    const gifDl = document.getElementById('gif-download-btn');
+    if (gifDl) {
+      gifDl.href = gifSrc || '#';
+      gifDl.hidden = !gifSrc;
+    }
+
     const mp4El = document.getElementById('mp4-video');
     const mp4Dl = document.getElementById('mp4-download-btn');
     if (mp4El) {
@@ -818,14 +833,29 @@
         if (mp4Dl) mp4Dl.hidden = true;
       }
     }
-    document.getElementById('frame-image').src = withCacheBust(job.frame_url);
+
+    const frameSrc = withCacheBust(job.frame_url);
+    document.getElementById('frame-image').src = frameSrc;
+    const frameDl = document.getElementById('frame-download-btn');
+    if (frameDl) {
+      frameDl.href = frameSrc || '#';
+      frameDl.hidden = !frameSrc;
+    }
+
     const nobgEl = document.getElementById('frame-nobg-image');
+    const nobgDl = document.getElementById('frame-nobg-download-btn');
     if (nobgEl) {
       if (job.frame_nobg_url) {
-        nobgEl.src = withCacheBust(job.frame_nobg_url);
+        const nobgSrc = withCacheBust(job.frame_nobg_url);
+        nobgEl.src = nobgSrc;
         nobgEl.closest('.deliverable-card')?.removeAttribute('hidden');
+        if (nobgDl) {
+          nobgDl.href = nobgSrc;
+          nobgDl.hidden = false;
+        }
       } else {
         nobgEl.closest('.deliverable-card')?.setAttribute('hidden', '');
+        if (nobgDl) nobgDl.hidden = true;
       }
     }
     document.getElementById('result-style-name').textContent = job.style;
@@ -864,6 +894,10 @@
       if (btnDriveLabel) btnDriveLabel.textContent = 'SIMPAN KE GOOGLE DRIVE';
     }
     document.getElementById('result-section').hidden = false;
+    // Getarkan HP fisik saat render selesai di mobile
+    if (isMobile && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate([180, 90, 260]); } catch (_) {}
+    }
     if (!isMobile) {
       notify(isGuestMode
         ? 'Karyamu sudah siap! Gunakan QR Google Drive atau Upload Instagram.'
@@ -1079,30 +1113,70 @@
     setMobileStep('welcome');
   }
 
-  document.getElementById('mobile-start-btn')?.addEventListener('click', (e) => {
-    const btn = e.currentTarget;
-    const content = document.getElementById('mobile-welcome-content');
-    const mobileEmailInput = document.getElementById('mobile-guest-email');
-    const emailVal = mobileEmailInput ? mobileEmailInput.value.trim() : '';
-    if (!emailVal || !emailVal.includes('@') || !emailVal.includes('.')) {
-      notify('Masukkan email Google kamu terlebih dahulu (contoh: nama@gmail.com).');
-      if (mobileEmailInput) mobileEmailInput.focus();
-      return;
+  // Supabase Google OAuth Login (Mobile)
+  let supabaseClient = null;
+  function getSupabaseClient() {
+    if (supabaseClient) return supabaseClient;
+    const cfg = window.PIXORA_SUPABASE || {};
+    if (window.supabase && cfg.url && cfg.anonKey) {
+      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
     }
-    isGuestMode = false;
-    guestEmail = emailVal;
-    guestName = emailVal.split('@')[0].replace(/[^a-zA-Z0-9 _.-]/g, ' ').trim().slice(0, 32) || 'Tamu';
-    if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+    return supabaseClient;
+  }
 
-    if (btn.classList.contains('is-starting')) return;
-    btn.classList.add('is-starting');
-    if (content) content.classList.add('is-leaving');
-    setTimeout(() => {
-      btn.classList.remove('is-starting');
-      if (content) content.classList.remove('is-leaving');
+  function applySupabaseUserSession(user) {
+    if (!user || nesamateSession) return;
+    const email = (user.email || '').trim();
+    const meta = user.user_metadata || {};
+    const displayName = (meta.full_name || meta.name || (email ? email.split('@')[0] : '') || 'Sobat Pixora').trim().slice(0, 32);
+    isGuestMode = false;
+    guestEmail = email;
+    guestName = displayName;
+    if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+    if (isMobile && document.body.dataset.mobileStep === 'welcome') {
       setMobileStep('style');
-    }, 280);
-  });
+      notify(`Halo, ${guestName}! Login Google berhasil.`);
+    }
+  }
+
+  async function initSupabaseGoogleAuth() {
+    const client = getSupabaseClient();
+    const googleBtn = document.getElementById('mobile-google-login-btn');
+    if (googleBtn) {
+      googleBtn.addEventListener('click', async () => {
+        const sb = getSupabaseClient();
+        if (!sb) {
+          notify('SUPABASE_URL & SUPABASE_ANON_KEY belum diisi di .env / Vercel. Gunakan Login as Guest dulu.');
+          return;
+        }
+        googleBtn.disabled = true;
+        try {
+          const { error } = await sb.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: window.location.origin + window.location.pathname },
+          });
+          if (error) throw error;
+        } catch (err) {
+          googleBtn.disabled = false;
+          notify('Gagal login Google: ' + (err.message || err));
+        }
+      });
+    }
+    if (!client) return;
+    try {
+      const { data } = await client.auth.getSession();
+      if (data && data.session && data.session.user) {
+        applySupabaseUserSession(data.session.user);
+      }
+      client.auth.onAuthStateChange((_event, session) => {
+        if (session && session.user) {
+          applySupabaseUserSession(session.user);
+        }
+      });
+    } catch (err) {
+      console.warn('Supabase session check notice:', err);
+    }
+  }
 
   document.getElementById('mobile-guest-btn')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;
@@ -1374,5 +1448,6 @@
     loadSibiModel();
   }
   startCamera();
+  initSupabaseGoogleAuth();
   verifyNesaMateTokenFromUrl();
 })();

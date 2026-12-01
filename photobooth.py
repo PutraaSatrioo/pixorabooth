@@ -267,13 +267,13 @@ def _resolve_frame_path(frame_rel_path=None, style=None):
         if candidate.startswith(os.path.abspath(FRAME_DIR) + os.sep) and os.path.isfile(candidate):
             return candidate
 
-    # Fallback: first frame in the style's frame_category, then any available frame
+    # Fallback: random frame in the style's frame_category (used by desktop & when unspecified)
     cat = (style or {}).get('frame_category') if isinstance(style, dict) else None
     if cat and frames_map.get(cat):
-        return os.path.join(FRAME_DIR, frames_map[cat][0]['id'])
+        return os.path.join(FRAME_DIR, random.choice(frames_map[cat])['id'])
     for items in frames_map.values():
         if items:
-            return os.path.join(FRAME_DIR, items[0]['id'])
+            return os.path.join(FRAME_DIR, random.choice(items)['id'])
     legacy = os.path.join(FRAME_DIR, '1.png')
     if os.path.isfile(legacy):
         return legacy
@@ -988,7 +988,13 @@ def _update_progress(job_id, phase, pct):
 
 @app.get('/')
 def index():
-    return render_template('photobooth.html', styles=STYLES, frames_by_category=_list_frames_by_category())
+    return render_template(
+        'photobooth.html',
+        styles=STYLES,
+        frames_by_category=_list_frames_by_category(),
+        supabase_url=os.environ.get('SUPABASE_URL', '').strip(),
+        supabase_anon_key=os.environ.get('SUPABASE_ANON_KEY', '').strip(),
+    )
 
 
 @app.get('/styles/<path:filename>')
@@ -1026,9 +1032,9 @@ def create_capture():
     selected_value = request.form.get('selected', '')
     raw_steps = request.form.get('steps', '').strip()
     try:
-        steps = max(1, min(4, int(raw_steps))) if raw_steps else None
+        steps = max(2, min(4, int(raw_steps))) if raw_steps else 4
     except ValueError:
-        steps = None
+        steps = 4
     guest_name = ' '.join(request.form.get('guest_name', '').split())[:32]
     guest_email = request.form.get('guest_email', '').strip()[:96]
     nesamate_token = request.form.get('nesamate_token', '').strip()[:256]

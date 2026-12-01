@@ -532,27 +532,21 @@ body.hand-control-active * {
   flex: 3.6;
 }
 
-/* Bottom: Full-Width DONE + Guest Bar Buttons */
+/* Bottom: Full-Width DONE Bar Button (Desktop) */
 .welcome-bottom-row {
   flex: 0 0 auto;
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  display: flex;
-  gap: 12px;
-  align-items: stretch;
 }
 
 .done-bar-button {
-  flex: 1 1 auto;
   width: 100%;
-  height: clamp(54px, 6.2vh, 66px);
+  height: 68px;
   background: var(--dark-bar);
   color: #ffffff;
   border: none;
   border-radius: 6px;
   font-family: var(--mono);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.16em;
   display: flex;
@@ -562,33 +556,6 @@ body.hand-control-active * {
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(34, 37, 32, 0.3);
   transition: background-color 0.15s, transform 0.08s;
-}
-
-.desktop-guest-btn {
-  flex: 0 0 auto;
-  padding: 0 28px;
-  height: clamp(54px, 6.2vh, 66px);
-  background: #ffffff;
-  color: var(--ink);
-  border: 2px solid var(--orange);
-  border-radius: 6px;
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s, transform 0.08s;
-}
-
-.desktop-guest-btn:hover {
-  background: #fff4eb;
-}
-
-.desktop-guest-btn:active {
-  transform: translateY(2px);
 }
 
 .done-bar-button:hover {
@@ -918,18 +885,22 @@ body.hand-control-active * {
   color: var(--orange);
 }
 
-/* Step Selector Bar (1-4) */
+/* Step Selector Bar (Mobile only: UI 1-3 -> 2-4 steps) */
 .step-selector-bar {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 46px;
+  height: 44px;
   background: var(--card);
   border: 1.5px solid var(--line);
   border-radius: 4px;
-  padding: 0 18px;
+  padding: 0 16px;
   box-shadow: 0 3px 12px rgba(39, 43, 37, 0.03);
+}
+
+body.is-mobile .step-selector-bar {
+  display: flex;
 }
 
 .step-selector-label {
@@ -1509,7 +1480,8 @@ body.hand-control-active * {
   margin: 0 0 10px 0;
 }
 
-.mp4-download-btn {
+.mp4-download-btn,
+.deliverable-download-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1526,9 +1498,40 @@ body.hand-control-active * {
   transition: filter 0.15s, transform 0.1s;
 }
 
-.mp4-download-btn:hover {
+.mp4-download-btn:hover,
+.deliverable-download-btn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
+}
+
+/* Mobile Google OAuth Button (Supabase) */
+.mobile-google-btn {
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(34, 37, 32, 0.1);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mobile-google-btn:hover {
+  border-color: var(--orange);
+}
+
+.mobile-google-btn:active {
+  transform: scale(0.96);
 }
 
 .download-all-container {
