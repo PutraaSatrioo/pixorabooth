@@ -3024,13 +3024,16 @@ body.is-mobile .step-selector-bar {
 }
 
 @media (max-width: 900px) {
-  .screen-view {
+  .screen-view:not(.mobile-welcome-screen) {
     padding: 8px;
     background: var(--forest-deep);
   }
 
   .mobile-welcome-screen {
     padding: 24px 20px;
+    background: linear-gradient(125deg, #f6f2e9 0%, #e4eee6 38%, #efe9da 72%, #f6f2e9 100%) !important;
+    background-size: 260% 260% !important;
+    color: var(--ink);
   }
 
   .screen-container,
