@@ -3,18 +3,22 @@
 }
 
 :root {
-  --ink: #222520;
-  --dark-bar: #383c36;
-  --muted: #73756c;
-  --paper: #f5eee4;
+  --forest: #1d3c2c;
+  --forest-deep: #152d20;
+  --forest-soft: #294f3b;
+  --sage: #8d8862;
+  --ink: #183024;
+  --dark-bar: #1d3c2c;
+  --muted: #5f6f65;
+  --paper: #f6f2e9;
   --card: #ffffff;
-  --card-subtle: #fbf8f3;
-  --line: #ded6c9;
-  --line-strong: #c8beaf;
-  --orange: #e05e36;
-  --orange-light: #ff7f50;
-  --olive: #5d6c54;
-  --serif: 'Playfair Display', Georgia, serif;
+  --card-subtle: #efece2;
+  --line: #dcd6c8;
+  --line-strong: #c4bdb0;
+  --orange: #1d3c2c;
+  --orange-light: #a5b89e;
+  --olive: #244a36;
+  --serif: 'DM Sans', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --mono: 'DM Mono', monospace;
 }
@@ -28,7 +32,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: var(--paper);
+  background: var(--forest-deep);
   color: var(--ink);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -118,26 +122,31 @@ body.hand-control-active * {
   cursor: none !important;
 }
 
-/* Base Full-Screen View Structure (1920x1080 Zero-Margin Fit) */
+/* Base Full-Screen View Structure (NesaMate Deep Forest Outer Canvas + Rounded Cream Inner Shell) */
 .screen-view {
   width: 100vw;
   height: 100vh;
   margin: 0;
-  padding: 0;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--forest-deep);
 }
 
 .screen-container {
   width: 100%;
   height: 100%;
-  max-width: 1920px;
-  max-height: 1080px;
+  max-width: 1860px;
+  max-height: 1052px;
   margin: 0 auto;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  background: var(--paper);
+  border-radius: 22px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
 }
 
 /* ========================================================================= */
@@ -145,7 +154,7 @@ body.hand-control-active * {
 /* ========================================================================= */
 
 .welcome-screen {
-  background: #f4ece0;
+  background: var(--forest-deep);
 }
 
 .welcome-container {
@@ -576,7 +585,7 @@ body.hand-control-active * {
 /* ========================================================================= */
 
 .photobooth-app {
-  background: var(--paper);
+  background: var(--forest-deep);
 }
 
 .booth-container {
@@ -1713,7 +1722,7 @@ body.is-mobile .step-selector-bar {
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: linear-gradient(125deg, #f5eee4 0%, #fce8dc 35%, #eef2e6 70%, #f5eee4 100%);
+  background: linear-gradient(125deg, #f6f2e9 0%, #e4eee6 38%, #efe9da 72%, #f6f2e9 100%);
   background-size: 260% 260%;
   animation: processingBgFlow 6s ease-in-out infinite;
   display: grid;
@@ -1737,7 +1746,7 @@ body.is-mobile .step-selector-bar {
   height: 340px;
   top: -80px;
   left: -80px;
-  background: radial-gradient(circle, rgba(224, 94, 54, 0.24) 0%, rgba(224, 94, 54, 0) 70%);
+  background: radial-gradient(circle, rgba(29, 60, 44, 0.22) 0%, rgba(29, 60, 44, 0) 70%);
   animation: processingOrbDriftA 5.5s ease-in-out infinite alternate;
 }
 
@@ -1746,7 +1755,7 @@ body.is-mobile .step-selector-bar {
   height: 380px;
   bottom: -100px;
   right: -90px;
-  background: radial-gradient(circle, rgba(124, 170, 114, 0.26) 0%, rgba(225, 178, 112, 0.18) 45%, rgba(124, 170, 114, 0) 72%);
+  background: radial-gradient(circle, rgba(141, 136, 98, 0.28) 0%, rgba(41, 79, 59, 0.16) 48%, rgba(141, 136, 98, 0) 72%);
   animation: processingOrbDriftB 6.5s ease-in-out infinite alternate;
 }
 
@@ -1792,9 +1801,9 @@ body.is-mobile .step-selector-bar {
   animation: paintBrush 0.8s ease-in-out infinite alternate;
 }
 
-.loader-art span:nth-child(2) { height: 42px; background: #a4a987; animation-delay: 0.15s; }
-.loader-art span:nth-child(3) { height: 56px; background: #e1b270; animation-delay: 0.3s; }
-.loader-art span:nth-child(4) { height: 32px; background: #64705a; animation-delay: 0.45s; }
+.loader-art span:nth-child(2) { height: 42px; background: #4a6b56; animation-delay: 0.15s; }
+.loader-art span:nth-child(3) { height: 56px; background: #9d9668; animation-delay: 0.3s; }
+.loader-art span:nth-child(4) { height: 32px; background: #2d513e; animation-delay: 0.45s; }
 
 @keyframes paintBrush {
   to { transform: translateY(-10px) rotate(8deg); }
@@ -2358,7 +2367,7 @@ body.is-mobile .step-selector-bar {
     padding: 28px 24px;
     display: grid;
     place-items: center;
-    background: linear-gradient(125deg, #f5eee4 0%, #fce8dc 35%, #eef2e6 70%, #f5eee4 100%);
+    background: linear-gradient(125deg, #f6f2e9 0%, #e4eee6 38%, #efe9da 72%, #f6f2e9 100%);
     background-size: 260% 260%;
     animation: processingBgFlow 6s ease-in-out infinite;
     overflow: hidden;
@@ -2379,7 +2388,7 @@ body.is-mobile .step-selector-bar {
     height: 340px;
     top: -80px;
     left: -80px;
-    background: radial-gradient(circle, rgba(224, 94, 54, 0.24) 0%, rgba(224, 94, 54, 0) 70%);
+    background: radial-gradient(circle, rgba(29, 60, 44, 0.22) 0%, rgba(29, 60, 44, 0) 70%);
     animation: processingOrbDriftA 5.5s ease-in-out infinite alternate;
   }
 
@@ -2388,7 +2397,7 @@ body.is-mobile .step-selector-bar {
     height: 380px;
     bottom: -100px;
     right: -90px;
-    background: radial-gradient(circle, rgba(124, 170, 114, 0.26) 0%, rgba(225, 178, 112, 0.18) 45%, rgba(124, 170, 114, 0) 72%);
+    background: radial-gradient(circle, rgba(141, 136, 98, 0.28) 0%, rgba(41, 79, 59, 0.16) 48%, rgba(141, 136, 98, 0) 72%);
     animation: processingOrbDriftB 6.5s ease-in-out infinite alternate;
   }
 
@@ -2913,5 +2922,129 @@ body.is-mobile .step-selector-bar {
 
   .qr-panel {
     padding: 12px 8px;
+  }
+}
+
+
+/* ========================================================================= */
+/* NESAMATE UNIFIED THEME POLISH (Deep Forest Green + Warm Cream Rounded UI) */
+/* ========================================================================= */
+
+.welcome-camera-box,
+.sidebar-card,
+.column-header,
+.flow-card,
+.camera-viewport,
+.shot-status-bar,
+.step-selector-bar,
+.style-card,
+.capture-picker,
+.capture-choice,
+.frame-picker-section,
+.frame-choice,
+.result-section,
+.deliverable-card,
+.qr-modal-card {
+  border-radius: 14px;
+}
+
+.virtual-keyboard {
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.done-bar-button,
+.restart-btn,
+.nesamate-btn,
+.download-btn-drive,
+.download-btn-ig,
+.deliverable-download-btn,
+.mp4-download-btn,
+.btn-open-drive,
+.btn-direct-download,
+.step-pill {
+  border-radius: 999px;
+}
+
+.done-bar-button,
+.restart-btn,
+.btn-open-drive,
+.download-btn-drive,
+.nesamate-loading-btn {
+  background: var(--forest);
+  box-shadow: 0 6px 18px rgba(21, 45, 32, 0.24);
+}
+
+.done-bar-button:hover,
+.restart-btn:hover,
+.btn-open-drive:hover,
+.download-btn-drive:hover,
+.nesamate-loading-btn:hover {
+  background: var(--forest-deep);
+}
+
+.flow-card.highlight,
+.style-card.selected,
+.frame-choice.selected,
+.selection-count-badge,
+.mobile-active-style-pill,
+.frame-picker-title small {
+  background: #edf3ee;
+  border-color: var(--forest);
+}
+
+.letter-key:hover,
+.function-key:hover,
+.step-pill:hover,
+.nesamate-btn:hover,
+.skip-loading-btn:hover {
+  background: #edf3ee;
+  border-color: var(--forest);
+}
+
+.input-name-card .input-wrapper input {
+  border-radius: 999px;
+  background: #ffffff;
+  border-color: var(--line-strong);
+}
+
+.input-name-card .input-wrapper input:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px rgba(29, 60, 44, 0.16);
+}
+
+.hand-cursor .cursor-dot,
+.hand-cursor .cursor-ring {
+  border-color: var(--forest);
+}
+
+.hand-cursor .cursor-dot {
+  background: var(--forest);
+  box-shadow: 0 0 12px rgba(29, 60, 44, 0.7);
+}
+
+@media (max-width: 900px) {
+  .screen-view {
+    padding: 8px;
+    background: var(--forest-deep);
+  }
+
+  .mobile-welcome-screen {
+    padding: 24px 20px;
+  }
+
+  .screen-container,
+  .booth-container {
+    border-radius: 18px;
+    background: var(--paper);
+  }
+
+  body[data-mobile-step="camera"] .screen-view {
+    padding: 0;
+  }
+
+  body[data-mobile-step="camera"] .screen-container,
+  body[data-mobile-step="camera"] .booth-container {
+    border-radius: 0;
   }
 }
