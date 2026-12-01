@@ -894,6 +894,8 @@
       if (btnDriveLabel) btnDriveLabel.textContent = 'SIMPAN KE GOOGLE DRIVE';
     }
     document.getElementById('result-section').hidden = false;
+    // Pastikan event "completed" terkirim ke NesaMate sebelum user klik tombol kembali
+    reportNesaMateCompleted(jobId);
     // Getarkan HP fisik saat render selesai di mobile
     if (isMobile && typeof navigator.vibrate === 'function') {
       try { navigator.vibrate([180, 90, 260]); } catch (_) {}
@@ -1381,10 +1383,88 @@
     }
   }
 
+  let nesamateCompletePromise = null;
+  const reportedNesaJobs = new Set();
+
+  function applyNesaMateUser(user) {
+    if (!user || !user.valid) return;
+    nesamateSession = user;
+    isGuestMode = false;
+    guestEmail = user.email || '';
+    guestName = (user.display_name || (guestEmail ? guestEmail.split('@')[0] : '') || 'Sobat Pixora').slice(0, 32);
+    if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+
+    const nameInput = document.getElementById('guest-name');
+    if (nameInput) nameInput.value = guestName;
+
+    if (isMobile) {
+      setMobileStep('style');
+    } else {
+      if (video && cameraFrame && video.parentElement !== cameraFrame) {
+        cameraFrame.prepend(video);
+      }
+      if (video) video.hidden = !cameraStream;
+      if (placeholder) placeholder.hidden = !!cameraStream;
+      document.getElementById('welcome-screen').hidden = true;
+      document.getElementById('photobooth-app').hidden = false;
+    }
+  }
+
+  function reportNesaMateCompleted(jobId) {
+    let user = nesamateSession;
+    if (!user) {
+      try {
+        const raw = sessionStorage.getItem('pixora_nesa_user');
+        if (raw) user = JSON.parse(raw);
+      } catch (_) {}
+    }
+    if (!user || user.visitor_id == null) return Promise.resolve();
+    const key = `${user.visitor_id}-${jobId || 'done'}`;
+    if (reportedNesaJobs.has(key)) return nesamateCompletePromise || Promise.resolve();
+    reportedNesaJobs.add(key);
+
+    const startTs = Number(sessionStorage.getItem('pixora_start_ts') || Date.now());
+    const duration_s = Math.max(1, Math.round((Date.now() - startTs) / 1000));
+    nesamateCompletePromise = fetch('/api/nesamate/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        visitor_id: user.visitor_id,
+        score: 100,
+        duration_s,
+        job_id: jobId || String(Date.now()),
+      }),
+    }).catch(() => {});
+    return nesamateCompletePromise;
+  }
+
+  // Pastikan event completed selesai terkirim sebelum berpindah ke NesaMate
+  document.querySelectorAll('a[href="https://nesamate.vercel.app"]').forEach(link => {
+    link.addEventListener('click', async (e) => {
+      if (nesamateCompletePromise) {
+        e.preventDefault();
+        try { await Promise.race([nesamateCompletePromise, new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+        window.location.href = link.href;
+      }
+    });
+  });
+
   async function verifyNesaMateTokenFromUrl() {
     const params = new URLSearchParams(window.location.search);
     const token = (params.get('t') || '').trim();
-    if (!token) return;
+    if (!token) {
+      // Pulihkan sesi NesaMate dari sessionStorage jika user refresh halaman di tab yang sama
+      try {
+        const raw = sessionStorage.getItem('pixora_nesa_user');
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && saved.valid && saved.visitor_id != null) {
+            applyNesaMateUser(saved);
+          }
+        }
+      } catch (_) {}
+      return;
+    }
 
     notify('Memverifikasi sesi NesaMate...');
     try {
@@ -1399,34 +1479,25 @@
         return;
       }
 
-      nesamateSession = {
+      const userObj = {
+        valid: true,
         token,
         visitor_id: data.visitor_id,
         post_id: data.post_id,
         display_name: data.display_name || '',
         email: data.email || '',
       };
-      isGuestMode = false;
-      guestEmail = nesamateSession.email;
-      guestName = (nesamateSession.display_name || (guestEmail ? guestEmail.split('@')[0] : '') || 'Sobat Pixora').slice(0, 32);
-      if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+      try {
+        sessionStorage.setItem('pixora_nesa_user', JSON.stringify(userObj));
+        sessionStorage.setItem('pixora_start_ts', String(Date.now()));
+      } catch (_) {}
 
-      const nameInput = document.getElementById('guest-name');
-      if (nameInput) nameInput.value = guestName;
-      const mobileEmailInput = document.getElementById('mobile-guest-email');
-      if (mobileEmailInput && guestEmail) mobileEmailInput.value = guestEmail;
-
-      if (isMobile) {
-        setMobileStep('style');
-      } else {
-        if (video && cameraFrame && video.parentElement !== cameraFrame) {
-          cameraFrame.prepend(video);
-        }
-        if (video) video.hidden = !cameraStream;
-        if (placeholder) placeholder.hidden = !!cameraStream;
-        document.getElementById('welcome-screen').hidden = true;
-        document.getElementById('photobooth-app').hidden = false;
+      // Bersihkan ?t=... dari URL bar setelah verifikasi & event started terkirim
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
+
+      applyNesaMateUser(userObj);
       notify(`Halo, ${guestName}! Login NesaMate berhasil.`);
     } catch (_) {
       notify('Gagal verifikasi NesaMate. Kamu tetap bisa login manual atau sebagai Guest.');

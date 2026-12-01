@@ -444,68 +444,101 @@ def _get_http_session():
 
 
 def _nesamate_config():
-    base_url = os.environ.get('NESAMATE_BASE_URL', 'https://nesamate.vercel.app').strip().rstrip('/')
+    api_base = os.environ.get('NESAMATE_API_BASE', '').strip().rstrip('/')
+    if not api_base:
+        base_url = os.environ.get('NESAMATE_BASE_URL', 'https://nesamate.vercel.app').strip().rstrip('/')
+        api_base = f'{base_url}/api'
     pos_key = os.environ.get('NESAMATE_POS_KEY', '').strip()
-    return base_url, pos_key
+    return api_base, pos_key
+
+
+def _nesamate_send_event(visitor_id, event_type, event_id=None, score=None, duration_s=None, extra_payload=None):
+    """Send started/completed activity event to NesaMate POS API server-side."""
+    if visitor_id is None or visitor_id == '':
+        return False
+    api_base, pos_key = _nesamate_config()
+    if not pos_key:
+        return False
+    try:
+        vid = int(visitor_id)
+    except (TypeError, ValueError):
+        vid = visitor_id
+    payload_meta = {'source': 'pixora'}
+    if isinstance(extra_payload, dict):
+        payload_meta.update(extra_payload)
+    body = {
+        'visitor_id': vid,
+        'event_id': event_id or f'pixora-{vid}-{event_type}-{int(time.time() * 1000)}',
+        'event_type': event_type,
+        'score': score,
+        'duration_s': duration_s,
+        'payload': payload_meta,
+    }
+    try:
+        resp = _get_http_session().post(
+            f'{api_base}/pos/event',
+            json=body,
+            headers={'Content-Type': 'application/json', 'x-pos-key': pos_key},
+            timeout=10,
+        )
+        return resp.ok
+    except Exception as exc:
+        print(f'[NesaMate] Gagal mengirim event {event_type}: {exc}')
+        return False
 
 
 def _nesamate_verify_token(token):
-    """Verify NesaMate visitor token server-side so NESAMATE_POS_KEY never leaks to browser."""
+    """Verify NesaMate visitor token server-side and emit 'started' event automatically."""
     clean_token = (token or '').strip()
     if not clean_token:
         return {'valid': False, 'error': 'Token kosong.'}
-    base_url, pos_key = _nesamate_config()
+    api_base, pos_key = _nesamate_config()
     if not pos_key:
         return {'valid': False, 'error': 'NESAMATE_POS_KEY belum diatur di server.'}
     try:
         resp = _get_http_session().post(
-            f'{base_url}/api/pos/verify',
+            f'{api_base}/pos/verify',
             json={'token': clean_token},
             headers={'Content-Type': 'application/json', 'x-pos-key': pos_key},
             timeout=10,
         )
         data = resp.json() if resp.content else {}
         if not resp.ok or not data.get('valid'):
-            return {'valid': False, 'error': data.get('error') or f'Verifikasi gagal (HTTP {resp.status_code}).'}
+            return {'valid': False, 'error': data.get('detail') or data.get('error') or f'Verifikasi gagal (HTTP {resp.status_code}).'}
+        visitor_id = data.get('visitor_id')
+        started_ok = _nesamate_send_event(
+            visitor_id=visitor_id,
+            event_type='started',
+            event_id=f'pixora-{visitor_id}-started-{int(time.time())}',
+            score=None,
+            duration_s=None,
+        )
         return {
             'valid': True,
-            'visitor_id': data.get('visitor_id'),
+            'visitor_id': visitor_id,
             'post_id': data.get('post_id'),
             'display_name': (data.get('display_name') or '').strip(),
             'email': (data.get('email') or '').strip(),
+            'started_sent': started_ok,
         }
     except Exception as exc:
         return {'valid': False, 'error': f'Gagal menghubungi NesaMate: {exc}'}
 
 
 def _nesamate_send_completed_event(nesamate_ctx, job_id, drive_url=None):
-    """Report completed photo session back to NesaMate POS dashboard (best-effort, non-blocking)."""
+    """Report completed photo session back to NesaMate POS dashboard (deduplicated by event_id)."""
     if not nesamate_ctx:
         return False
-    base_url, pos_key = _nesamate_config()
-    if not pos_key:
-        return False
-    payload = {
-        'event_type': 'completed',
-        'token': nesamate_ctx.get('token', ''),
-        'visitor_id': nesamate_ctx.get('visitor_id'),
-        'post_id': nesamate_ctx.get('post_id'),
-        'display_name': nesamate_ctx.get('display_name', ''),
-        'email': nesamate_ctx.get('email', ''),
-        'job_id': job_id,
-        'drive_url': drive_url or '',
-    }
-    try:
-        resp = _get_http_session().post(
-            f'{base_url}/api/pos/event',
-            json=payload,
-            headers={'Content-Type': 'application/json', 'x-pos-key': pos_key},
-            timeout=10,
-        )
-        return resp.ok
-    except Exception as exc:
-        print(f'[NesaMate] Gagal mengirim event completed untuk job {job_id}: {exc}')
-        return False
+    vid = nesamate_ctx.get('visitor_id')
+    duration_s = nesamate_ctx.get('duration_s')
+    return _nesamate_send_event(
+        visitor_id=vid,
+        event_type='completed',
+        event_id=f'pixora-{vid}-completed-{job_id[:12]}',
+        score=100,
+        duration_s=int(duration_s) if duration_s else 60,
+        extra_payload={'job_id': job_id, 'drive_url': drive_url or ''},
+    )
 
 
 def _encode_pil_data_url(image, quality=None):
@@ -1021,6 +1054,27 @@ def nesamate_verify():
     token = body.get('token') or request.form.get('token') or ''
     result = _nesamate_verify_token(token)
     return jsonify(result), (200 if result.get('valid') else 401)
+
+
+@app.post('/api/nesamate/complete')
+def nesamate_complete():
+    body = request.get_json(silent=True) or {}
+    visitor_id = body.get('visitor_id')
+    if visitor_id is None or visitor_id == '':
+        return jsonify(ok=False, error='visitor_id kosong.'), 400
+    score = body.get('score', 100)
+    duration_s = body.get('duration_s', 60)
+    job_id = str(body.get('job_id') or int(time.time()))
+    event_id = body.get('event_id') or f'pixora-{visitor_id}-completed-{job_id[:12]}'
+    ok = _nesamate_send_event(
+        visitor_id=visitor_id,
+        event_type='completed',
+        event_id=event_id,
+        score=score,
+        duration_s=duration_s,
+        extra_payload={'job_id': job_id},
+    )
+    return jsonify(ok=ok, event_id=event_id), (200 if ok else 502)
 
 
 @app.post('/api/captures')
