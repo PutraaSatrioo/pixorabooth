@@ -1438,8 +1438,8 @@
     return nesamateCompletePromise;
   }
 
-  // Pastikan event completed selesai terkirim sebelum berpindah ke NesaMate
-  document.querySelectorAll('a[href="https://nesamate.vercel.app"]').forEach(link => {
+  // Pastikan event completed selesai terkirim sebelum berpindah ke Mode Berpetualang NesaMate
+  document.querySelectorAll('a[href^="https://nesamate.vercel.app"]').forEach(link => {
     link.addEventListener('click', async (e) => {
       if (nesamateCompletePromise) {
         e.preventDefault();

@@ -333,7 +333,7 @@
         <div class="result-actions">
           <p>STYLE TERPILIH: <strong id="result-style-name">&mdash;</strong></p>
           <div class="result-actions-btns">
-            <a class="nesamate-btn" href="https://nesamate.vercel.app">
+            <a class="nesamate-btn" href="https://nesamate.vercel.app/?screen=challenge">
               <span>&#127807; KEMBALI KE NESAMATE</span>
             </a>
             <button class="restart-btn" id="start-over" type="button">FOTO LAGI</button>
@@ -358,8 +358,8 @@
           <span>LEWATI &amp; PILIH STYLE LAGI</span>
           <small id="skip-loading-sub">Hasil render server otomatis dikirim ke email Google-mu</small>
         </button>
-        <a class="nesamate-loading-btn" href="https://nesamate.vercel.app">
-          <span>&larr; KEMBALI KE NESAMATE</span>
+        <a class="nesamate-loading-btn" href="https://nesamate.vercel.app/?screen=challenge">
+          <span>&#127807; KEMBALI KE NESAMATE</span>
         </a>
       </div>
     </div>
@@ -419,7 +419,7 @@
           <span>FOTO LAGI</span>
           <span class="btn-arrow">&rarr;</span>
         </button>
-        <a href="https://nesamate.vercel.app" class="btn-direct-download">
+        <a href="https://nesamate.vercel.app/?screen=challenge" class="btn-direct-download">
           <span>&#127807; KEMBALI KE NESAMATE</span>
         </a>
       </div>
@@ -437,6 +437,6 @@
       anonKey: {{ supabase_anon_key | tojson }}
     };
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='34') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='35') }}"></script>
 </body>
 </html>
