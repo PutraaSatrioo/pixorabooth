@@ -41,7 +41,7 @@ values (
   jsonb_build_object(
     'BIFROST_API_URL',        'https://bifrost.hcm-lab.id/v1/chat/completions',
     'IMAGE_API_KEY',          'sk-bf-85f48e2f-b6c4-4bac-9f4d-5fe8feb36ffd',
-    'QWEN_BIFROST_MODEL',     'Qwen/Qwen-Image-2.1',
+    'QWEN_BIFROST_MODEL',     'vllm/Qwen/Qwen-Image-2.1',
     'BONSAI_IMAGE_MODEL',     'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked',
     'IMAGE_API_URL',          'https://headers-headline-civil-file.trycloudflare.com/v1/chat/completions',
     'IMAGE_HEALTH_URL',       'https://headers-headline-civil-file.trycloudflare.com/health',

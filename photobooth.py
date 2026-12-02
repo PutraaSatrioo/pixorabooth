@@ -609,7 +609,7 @@ def _build_ai_models():
             'label': 'Pixora AI',
             'display_name': 'Qwen 2.1 (Server)',
             'endpoint': bifrost_url,
-            'model': os.environ.get('QWEN_BIFROST_MODEL', 'Qwen/Qwen-Image-2.1').strip(),
+            'model': os.environ.get('QWEN_BIFROST_MODEL', 'vllm/Qwen/Qwen-Image-2.1').strip(),
             'steps': default_steps,
             'guidance_scale': float(os.environ.get('QWEN_GUIDANCE_SCALE', '1.0')),
         },
@@ -1302,7 +1302,7 @@ def admin_get_config():
     return jsonify({
         'BIFROST_API_URL': os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip(),
         'IMAGE_API_KEY': os.environ.get('IMAGE_API_KEY', '').strip(),
-        'QWEN_BIFROST_MODEL': os.environ.get('QWEN_BIFROST_MODEL', 'Qwen/Qwen-Image-2.1').strip(),
+        'QWEN_BIFROST_MODEL': os.environ.get('QWEN_BIFROST_MODEL', 'vllm/Qwen/Qwen-Image-2.1').strip(),
         'BONSAI_IMAGE_MODEL': os.environ.get('BONSAI_IMAGE_MODEL', 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked').strip(),
         'IMAGE_HEALTH_URL': os.environ.get('IMAGE_HEALTH_URL', '').strip(),
         'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', '').strip(),
@@ -1336,30 +1336,68 @@ def admin_set_config():
     return jsonify(ok=True, **res)
 
 
+def _friendly_health_error(exc):
+    msg = str(exc)
+    low = msg.lower()
+    if 'nameresolutionerror' in low or 'getaddrinfo' in low or 'name or service not known' in low:
+        return 'URL tidak aktif / sesi sudah mati'
+    if 'timed out' in low or 'timeout' in low:
+        return 'Server timeout (>12 detik)'
+    if 'connection refused' in low or 'failed to establish' in low:
+        return 'Koneksi ditolak server'
+    return msg[:90]
+
+
 @app.post('/api/admin/check-health')
 def admin_check_health():
     if not _is_authorized_admin_request():
         return jsonify(ok=False, error='Akses khusus admin.'), 403
     body = request.get_json(silent=True) or {}
+    target = (body.get('target') or 'colab').strip().lower()
     health_url = (body.get('health_url') or '').strip()
     api_url = (body.get('api_url') or '').strip()
+    api_key = (body.get('api_key') or os.environ.get('IMAGE_API_KEY', '')).strip()
+
     if not health_url and api_url:
         first_api = api_url.split(',')[0].strip()
         if '/v1/chat/completions' in first_api:
             health_url = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
     if not health_url:
         _load_runtime_config()
-        health_url = os.environ.get('IMAGE_HEALTH_URL', '').strip()
+        if target == 'lab':
+            bif = os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+            health_url = bif.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
+        else:
+            health_url = os.environ.get('IMAGE_HEALTH_URL', '').strip()
     if not health_url:
-        return jsonify(ok=False, error='IMAGE_HEALTH_URL kosong.'), 400
+        return jsonify(ok=False, error='URL Health belum diisi.'), 400
     try:
         t0 = time.time()
-        resp = _get_http_session().get(health_url, timeout=12)
+        headers = {'x-api-key': api_key} if api_key else {}
+        resp = _get_http_session().get(health_url, headers=headers, timeout=12)
         dt_ms = int((time.time() - t0) * 1000)
         data = resp.json() if resp.content else {}
-        return jsonify(ok=resp.ok, status_code=resp.status_code, latency_ms=dt_ms, health=data, url=health_url)
+        models = []
+        if resp.ok and target == 'lab':
+            models_url = health_url.rsplit('/health', 1)[0].rstrip('/') + '/v1/models'
+            try:
+                mr = _get_http_session().get(models_url, headers=headers, timeout=8)
+                if mr.ok and mr.content:
+                    mjson = mr.json()
+                    models = [m.get('id') for m in (mjson.get('data') or []) if isinstance(m, dict) and m.get('id')]
+            except Exception:
+                pass
+        return jsonify(
+            ok=resp.ok,
+            target=target,
+            status_code=resp.status_code,
+            latency_ms=dt_ms,
+            health=data,
+            models=models,
+            url=health_url,
+        )
     except Exception as exc:
-        return jsonify(ok=False, error=str(exc), url=health_url), 502
+        return jsonify(ok=False, target=target, error=_friendly_health_error(exc), url=health_url), 502
 
 
 @app.get('/styles/<path:filename>')

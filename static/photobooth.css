@@ -3317,3 +3317,49 @@ body.is-mobile .ai-selector-bar {
 .admin-field-row-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+
+/* Tidy 2-row Admin Health Panel (Server Lab + Google Colab) */
+.admin-health-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-health-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.admin-health-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.admin-health-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.admin-health-row .admin-health-status {
+  font-size: 12px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-health-row .admin-check-btn {
+  flex-shrink: 0;
+}

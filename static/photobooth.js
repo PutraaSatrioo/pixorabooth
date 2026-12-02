@@ -1572,8 +1572,10 @@
     const pinWrap = document.getElementById('admin-pin-wrap');
     const pinInput = document.getElementById('admin-pin');
     const statusEl = document.getElementById('admin-health-status');
+    const labStatusEl = document.getElementById('admin-lab-health-status');
     const noteEl = document.getElementById('admin-storage-note');
     const checkBtn = document.getElementById('admin-check-health-btn');
+    const checkLabBtn = document.getElementById('admin-check-lab-btn');
     const saveBtn = document.getElementById('admin-save-btn');
     if (!openBtn || !modal) return;
 
@@ -1616,15 +1618,46 @@
       }
     }
 
-    async function checkHealth() {
-      if (!statusEl) return;
-      statusEl.className = 'admin-health-status';
-      statusEl.textContent = 'Mengecek server Colab...';
+    async function checkLabHealth() {
+      if (!labStatusEl) return;
+      labStatusEl.className = 'admin-health-status';
+      labStatusEl.textContent = 'Mengecek Server Lab...';
       try {
         const res = await fetch('/api/admin/check-health', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
+            target: 'lab',
+            api_url: bifrostInput ? bifrostInput.value.trim() : '',
+            api_key: apiKeyInput ? apiKeyInput.value.trim() : '',
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          const count = Array.isArray(data.models) ? data.models.length : 0;
+          const detail = count ? `${count} model aktif` : 'OK';
+          labStatusEl.className = 'admin-health-status is-ok';
+          labStatusEl.textContent = `ONLINE · ${detail} · ${data.latency_ms}ms`;
+        } else {
+          labStatusEl.className = 'admin-health-status is-err';
+          labStatusEl.textContent = `OFFLINE · ${data.error || 'HTTP ' + (data.status_code || res.status)}`;
+        }
+      } catch (err) {
+        labStatusEl.className = 'admin-health-status is-err';
+        labStatusEl.textContent = 'OFFLINE · Tidak terjangkau';
+      }
+    }
+
+    async function checkHealth() {
+      if (!statusEl) return;
+      statusEl.className = 'admin-health-status';
+      statusEl.textContent = 'Mengecek Google Colab...';
+      try {
+        const res = await fetch('/api/admin/check-health', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
+          body: JSON.stringify({
+            target: 'colab',
             health_url: healthInput ? healthInput.value.trim() : '',
             api_url: apiInput ? apiInput.value.trim() : '',
           }),
@@ -1634,14 +1667,14 @@
           const gpu = (data.health && data.health.gpu) || 'GPU';
           const batch = (data.health && data.health.max_batch) || 1;
           statusEl.className = 'admin-health-status is-ok';
-          statusEl.textContent = `ONLINE · ${gpu} (max_batch=${batch}) · ${data.latency_ms}ms`;
+          statusEl.textContent = `ONLINE · ${gpu} (batch=${batch}) · ${data.latency_ms}ms`;
         } else {
           statusEl.className = 'admin-health-status is-err';
           statusEl.textContent = `OFFLINE · ${data.error || 'HTTP ' + (data.status_code || res.status)}`;
         }
       } catch (err) {
         statusEl.className = 'admin-health-status is-err';
-        statusEl.textContent = 'OFFLINE · ' + err.message;
+        statusEl.textContent = 'OFFLINE · Tidak terjangkau';
       }
     }
 
@@ -1656,11 +1689,13 @@
     openBtn.addEventListener('click', async () => {
       modal.hidden = false;
       await loadAdminConfig();
+      checkLabHealth();
       checkHealth();
     });
     closeBtn?.addEventListener('click', () => { modal.hidden = true; });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
     checkBtn?.addEventListener('click', checkHealth);
+    checkLabBtn?.addEventListener('click', checkLabHealth);
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();

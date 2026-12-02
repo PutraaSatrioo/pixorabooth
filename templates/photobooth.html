@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='46') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='47') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -452,9 +452,21 @@
         <p>Ubah URL Google Colab secara langsung tanpa perlu push ke GitHub.</p>
       </div>
 
-      <div class="admin-health-bar">
-        <span class="admin-health-status" id="admin-health-status">Status: belum dicek</span>
-        <button class="admin-check-btn" id="admin-check-health-btn" type="button">CEK HEALTH</button>
+      <div class="admin-health-panel">
+        <div class="admin-health-row">
+          <div class="admin-health-info">
+            <span class="admin-health-label">SERVER LAB (BIFROST)</span>
+            <span class="admin-health-status" id="admin-lab-health-status">Belum dicek</span>
+          </div>
+          <button class="admin-check-btn" id="admin-check-lab-btn" type="button">CEK LAB</button>
+        </div>
+        <div class="admin-health-row">
+          <div class="admin-health-info">
+            <span class="admin-health-label">GOOGLE COLAB</span>
+            <span class="admin-health-status" id="admin-health-status">Belum dicek</span>
+          </div>
+          <button class="admin-check-btn" id="admin-check-health-btn" type="button">CEK COLAB</button>
+        </div>
       </div>
 
       <form id="admin-config-form" class="admin-form">
@@ -546,6 +558,6 @@
     };
     window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='41') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='42') }}"></script>
 </body>
 </html>
