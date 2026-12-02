@@ -1170,22 +1170,36 @@ def _update_progress(job_id, phase, pct):
             JOBS[job_id].update(progress=int(min(99, max(0, pct))), phase=phase)
 
 
+def _allowed_admin_emails():
+    raw = os.environ.get('ADMIN_EMAILS', 'putrasatriositumeang@gmail.com')
+    return [e.strip().lower() for e in raw.split(',') if e.strip()]
+
+
+def _is_authorized_admin_request():
+    allowed = _allowed_admin_emails()
+    if not allowed:
+        return True
+    caller = (request.headers.get('x-admin-email') or '').strip().lower()
+    return caller in allowed
+
+
 @app.get('/')
 def index():
     _load_runtime_config()
-    admin_emails = [e.strip().lower() for e in os.environ.get('ADMIN_EMAILS', '').split(',') if e.strip()]
     return render_template(
         'photobooth.html',
         styles=STYLES,
         frames_by_category=_list_frames_by_category(),
         supabase_url=os.environ.get('SUPABASE_URL', '').strip(),
         supabase_anon_key=os.environ.get('SUPABASE_ANON_KEY', '').strip(),
-        admin_emails=admin_emails,
+        admin_emails=_allowed_admin_emails(),
     )
 
 
 @app.get('/api/admin/config')
 def admin_get_config():
+    if not _is_authorized_admin_request():
+        return jsonify(ok=False, error='Akses khusus admin.'), 403
     _load_runtime_config(force=True)
     sb_url, _ = _supabase_rest_headers()
     return jsonify({
@@ -1204,6 +1218,8 @@ def admin_get_config():
 
 @app.post('/api/admin/config')
 def admin_set_config():
+    if not _is_authorized_admin_request():
+        return jsonify(ok=False, error='Akses khusus admin.'), 403
     body = request.get_json(silent=True) or {}
     expected_pin = os.environ.get('ADMIN_PIN', '').strip()
     if expected_pin and str(body.get('pin', '')).strip() != expected_pin:
@@ -1217,6 +1233,8 @@ def admin_set_config():
 
 @app.post('/api/admin/check-health')
 def admin_check_health():
+    if not _is_authorized_admin_request():
+        return jsonify(ok=False, error='Akses khusus admin.'), 403
     body = request.get_json(silent=True) or {}
     health_url = (body.get('health_url') or '').strip()
     api_url = (body.get('api_url') or '').strip()

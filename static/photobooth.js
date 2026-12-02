@@ -1514,13 +1514,8 @@
     const adminBtn = document.getElementById('admin-open-btn');
     if (!adminBtn) return;
     const allowed = Array.isArray(window.PIXORA_ADMIN_EMAILS) ? window.PIXORA_ADMIN_EMAILS : [];
-    // Jika ADMIN_EMAILS belum diisi, tampilkan langsung tombol admin di kiri atas
-    if (!allowed.length) {
-      adminBtn.hidden = false;
-      return;
-    }
     const current = (guestEmail || '').trim().toLowerCase();
-    adminBtn.hidden = !allowed.includes(current);
+    adminBtn.hidden = !(current && allowed.includes(current));
   }
 
   function setupAdminDashboard() {
@@ -1547,8 +1542,11 @@
 
     async function loadAdminConfig() {
       try {
-        const res = await fetch('/api/admin/config');
+        const res = await fetch('/api/admin/config', {
+          headers: { 'x-admin-email': guestEmail || '' },
+        });
         const cfg = await res.json();
+        if (!res.ok) throw new Error(cfg.error || 'Akses ditolak.');
         if (apiInput) apiInput.value = cfg.IMAGE_API_URL || '';
         if (healthInput) healthInput.value = cfg.IMAGE_HEALTH_URL || '';
         if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
@@ -1578,7 +1576,7 @@
       try {
         const res = await fetch('/api/admin/check-health', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': guestEmail || '' },
           body: JSON.stringify({
             health_url: healthInput ? healthInput.value.trim() : '',
             api_url: apiInput ? apiInput.value.trim() : '',
@@ -1623,7 +1621,7 @@
       try {
         const res = await fetch('/api/admin/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': guestEmail || '' },
           body: JSON.stringify({
             IMAGE_API_URL: apiInput?.value.trim() || '',
             IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
