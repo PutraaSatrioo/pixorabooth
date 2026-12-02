@@ -558,22 +558,47 @@ def _encode_image_data_url(path, max_dim=None, quality=None):
     return _encode_pil_data_url(contained, quality=quality)
 
 
-AI_MODELS = {
-    'bonsai': {
-        'id': 'bonsai',
-        'label': 'Pixora AI',
-        'model': os.environ.get(
-            'BONSAI_IMAGE_MODEL',
-            'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked',
-        ).strip(),
-        'steps': int(os.environ.get('BONSAI_API_STEPS', '8')),
-        'guidance_scale': float(os.environ.get('BONSAI_GUIDANCE_SCALE', '1.5')),
-    },
-}
+def _build_ai_models():
+    """Build dynamic AI model configs from live environment (synced with Admin/Supabase)."""
+    _load_runtime_config()
+    bifrost_url = os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+    colab_url = os.environ.get('IMAGE_API_URL', bifrost_url).strip()
+    default_steps = int(os.environ.get('BONSAI_API_STEPS', '4'))
+    return {
+        'qwen_bifrost': {
+            'id': 'qwen_bifrost',
+            'label': 'Pixora AI',
+            'display_name': 'Qwen 2.1 (Server)',
+            'endpoint': bifrost_url,
+            'model': os.environ.get('QWEN_BIFROST_MODEL', 'Qwen/Qwen-Image-2.1').strip(),
+            'steps': default_steps,
+            'guidance_scale': float(os.environ.get('QWEN_GUIDANCE_SCALE', '1.0')),
+        },
+        'bonsai': {
+            'id': 'bonsai',
+            'label': 'Pixora AI',
+            'display_name': 'Bonsai 4B',
+            'endpoint': bifrost_url,
+            'model': os.environ.get('BONSAI_IMAGE_MODEL', 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked').strip(),
+            'steps': int(os.environ.get('BONSAI_MODEL_STEPS', '8')),
+            'guidance_scale': float(os.environ.get('BONSAI_GUIDANCE_SCALE', '1.5')),
+        },
+        'qwen_colab': {
+            'id': 'qwen_colab',
+            'label': 'Pixora AI',
+            'display_name': 'Qwen Colab',
+            'endpoint': colab_url,
+            'model': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
+            'steps': default_steps,
+            'guidance_scale': 1.0,
+        },
+    }
 
 
 def _resolve_ai_model(ai_model_key=None):
-    return AI_MODELS['bonsai']
+    models = _build_ai_models()
+    key = (ai_model_key or 'qwen_bifrost').strip().lower()
+    return models.get(key) or models['qwen_bifrost']
 
 
 def _extract_image_bytes_from_chat_result(result, session):
@@ -609,8 +634,13 @@ _RUNTIME_CFG_CACHE = {}
 _RUNTIME_CFG_FETCHED_AT = 0.0
 _RUNTIME_CFG_FILE = '/tmp/pixora_runtime_config.json' if os.environ.get('VERCEL') else os.path.join(ROOT, '.runtime_config.json')
 _ADMIN_ALLOWED_KEYS = (
+    'BIFROST_API_URL',
+    'IMAGE_API_KEY',
+    'QWEN_BIFROST_MODEL',
+    'BONSAI_IMAGE_MODEL',
     'IMAGE_HEALTH_URL',
     'IMAGE_API_URL',
+    'COLAB_IMAGE_MODEL',
     'GAS_WEBHOOK_URL',
     'MUSIC_GDRIVE_FOLDER_ID',
     'BONSAI_API_STEPS',
@@ -756,17 +786,17 @@ def _save_runtime_config(updates):
     }
 
 
-def _get_image_api_endpoints():
+def _get_image_api_endpoints(endpoint_override=None):
     _load_runtime_config()
-    raw = os.environ.get('IMAGE_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions')
+    raw = endpoint_override if endpoint_override is not None else os.environ.get('IMAGE_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions')
     endpoints = [u.strip() for u in raw.split(',') if u.strip()]
     return endpoints or ['https://bifrost.hcm-lab.id/v1/chat/completions']
 
 
-def _next_image_api_endpoints():
-    """Return endpoints rotated round-robin so multiple Colab GPUs share load with automatic failover."""
+def _next_image_api_endpoints(endpoint_override=None):
+    """Return endpoints rotated round-robin so multiple GPUs share load with automatic failover."""
     global _API_RR_INDEX
-    endpoints = _get_image_api_endpoints()
+    endpoints = _get_image_api_endpoints(endpoint_override=endpoint_override)
     if len(endpoints) == 1:
         return endpoints
     with _API_RR_LOCK:
@@ -775,13 +805,14 @@ def _next_image_api_endpoints():
     return endpoints[start:] + endpoints[:start]
 
 
-def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='bonsai', steps=None):
-    """Image-to-image API call with round-robin multi-endpoint load balancing & failover."""
+def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='qwen_bifrost', steps=None):
+    """Image-to-image API call supporting 3 AI backends (Qwen Lab, Bonsai 4B, Qwen Colab) with failover."""
+    _load_runtime_config()
     api_key = os.environ.get('IMAGE_API_KEY', '').strip()
     if not api_key:
         raise RuntimeError('IMAGE_API_KEY belum diisi di file .env.')
-    endpoints = _next_image_api_endpoints()
     model_cfg = _resolve_ai_model(ai_model_key)
+    endpoints = _next_image_api_endpoints(endpoint_override=model_cfg.get('endpoint'))
     effective_steps = max(1, min(8, int(steps))) if steps is not None else model_cfg['steps']
     timeout = int(os.environ.get('IMAGE_API_TIMEOUT', '180'))
     session = _get_http_session()
@@ -1203,8 +1234,13 @@ def admin_get_config():
     _load_runtime_config(force=True)
     sb_url, _ = _supabase_rest_headers()
     return jsonify({
+        'BIFROST_API_URL': os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip(),
+        'IMAGE_API_KEY': os.environ.get('IMAGE_API_KEY', '').strip(),
+        'QWEN_BIFROST_MODEL': os.environ.get('QWEN_BIFROST_MODEL', 'Qwen/Qwen-Image-2.1').strip(),
+        'BONSAI_IMAGE_MODEL': os.environ.get('BONSAI_IMAGE_MODEL', 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked').strip(),
         'IMAGE_HEALTH_URL': os.environ.get('IMAGE_HEALTH_URL', '').strip(),
         'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', '').strip(),
+        'COLAB_IMAGE_MODEL': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
         'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', '').strip(),
         'MUSIC_GDRIVE_FOLDER_ID': os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '').strip(),
         'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
@@ -1306,10 +1342,13 @@ def nesamate_complete():
 
 @app.post('/api/captures')
 def create_capture():
+    _load_runtime_config()
     images = request.files.getlist('photos')
     style_id = request.form.get('style')
     frame_rel_path = request.form.get('frame', '').strip() or None
-    ai_model_key = 'bonsai'
+    ai_model_key = (request.form.get('ai_model') or 'qwen_bifrost').strip().lower()
+    if ai_model_key not in ('qwen_bifrost', 'bonsai', 'qwen_colab'):
+        ai_model_key = 'qwen_bifrost'
     selected_value = request.form.get('selected', '')
     raw_steps = request.form.get('steps', '').strip()
     try:

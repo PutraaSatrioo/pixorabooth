@@ -3262,3 +3262,58 @@ body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
 .admin-save-btn:hover {
   background: var(--forest-deep);
 }
+
+
+/* Mobile 3-AI Render Selector (hidden on desktop; desktop defaults to Qwen 2.1 Lab) */
+.ai-selector-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 14px;
+  box-shadow: 0 3px 12px rgba(21, 45, 32, 0.04);
+}
+
+body.is-mobile .ai-selector-bar {
+  display: flex;
+}
+
+.camera-column.mobile-capture-fullscreen .ai-selector-bar {
+  display: none !important;
+}
+
+.ai-selector-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ai-pill {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ai-pill.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #ffffff;
+}
+
+.admin-field-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

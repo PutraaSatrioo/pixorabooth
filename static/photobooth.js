@@ -26,7 +26,7 @@
   let activeStyleName = 'Starry Night';
   let activeStyleFrameCategory = 'Eropa';
   let selectedFrameId = '';
-  let selectedAiModel = 'bonsai';
+  let selectedAiModel = 'qwen_bifrost';
   let selectedSteps = 4;
   let guestName = 'UNESA';
   let guestEmail = '';
@@ -406,6 +406,24 @@
   // ---------------------------------------------------------------------------
   // Screen 2: Style Selection & Immediate 5-Photo Burst Capture
   // ---------------------------------------------------------------------------
+
+  function setupAiSelector() {
+    const pills = document.querySelectorAll('.ai-pill');
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        if (captureSequenceActive) return;
+        const ai = (pill.dataset.ai || '').trim();
+        if (!ai) return;
+        selectedAiModel = ai;
+        pills.forEach(p => {
+          const isActive = p === pill;
+          p.classList.toggle('active', isActive);
+          p.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+        notify(`AI render dipilih: ${pill.textContent.trim()}.`);
+      });
+    });
+  }
 
   function setupStepSelector() {
     const pills = document.querySelectorAll('.step-pill');
@@ -1523,8 +1541,13 @@
     const modal = document.getElementById('admin-modal');
     const closeBtn = document.getElementById('admin-close-btn');
     const form = document.getElementById('admin-config-form');
+    const bifrostInput = document.getElementById('admin-bifrost-url');
+    const apiKeyInput = document.getElementById('admin-api-key');
+    const qwenModelInput = document.getElementById('admin-qwen-model');
+    const bonsaiModelInput = document.getElementById('admin-bonsai-model');
     const apiInput = document.getElementById('admin-api-url');
     const healthInput = document.getElementById('admin-health-url');
+    const colabModelInput = document.getElementById('admin-colab-model');
     const gasInput = document.getElementById('admin-gas-url');
     const musicFolderInput = document.getElementById('admin-music-folder');
     const stepsInput = document.getElementById('admin-steps');
@@ -1547,8 +1570,13 @@
         });
         const cfg = await res.json();
         if (!res.ok) throw new Error(cfg.error || 'Akses ditolak.');
+        if (bifrostInput) bifrostInput.value = cfg.BIFROST_API_URL || '';
+        if (apiKeyInput) apiKeyInput.value = cfg.IMAGE_API_KEY || '';
+        if (qwenModelInput) qwenModelInput.value = cfg.QWEN_BIFROST_MODEL || '';
+        if (bonsaiModelInput) bonsaiModelInput.value = cfg.BONSAI_IMAGE_MODEL || '';
         if (apiInput) apiInput.value = cfg.IMAGE_API_URL || '';
         if (healthInput) healthInput.value = cfg.IMAGE_HEALTH_URL || '';
+        if (colabModelInput) colabModelInput.value = cfg.COLAB_IMAGE_MODEL || '';
         if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
         if (musicFolderInput) musicFolderInput.value = cfg.MUSIC_GDRIVE_FOLDER_ID || '';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
@@ -1623,8 +1651,13 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-email': guestEmail || '' },
           body: JSON.stringify({
+            BIFROST_API_URL: bifrostInput?.value.trim() || '',
+            IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
+            QWEN_BIFROST_MODEL: qwenModelInput?.value.trim() || '',
+            BONSAI_IMAGE_MODEL: bonsaiModelInput?.value.trim() || '',
             IMAGE_API_URL: apiInput?.value.trim() || '',
             IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
+            COLAB_IMAGE_MODEL: colabModelInput?.value.trim() || '',
             GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
             MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
@@ -1654,6 +1687,7 @@
   // ---------------------------------------------------------------------------
 
   setupAdminDashboard();
+  setupAiSelector();
   setupStepSelector();
   setupStyleCards();
   if (isMobile) {
