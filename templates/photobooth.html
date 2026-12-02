@@ -496,6 +496,18 @@
           <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
           <input id="admin-music-folder" type="text" placeholder="1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC">
         </label>
+        <label class="admin-field">
+          <span>DATABASE LOGIN SUPABASE URL</span>
+          <input id="admin-sb-auth-url" type="url" placeholder="https://xxxx.supabase.co">
+        </label>
+        <label class="admin-field">
+          <span>DATABASE LOGIN SUPABASE ANON / PUBLISHABLE KEY</span>
+          <input id="admin-sb-auth-key" type="text" placeholder="sb_publishable_... atau eyJ...">
+        </label>
+        <label class="admin-field">
+          <span>NESAMATE API BASE URL</span>
+          <input id="admin-nesamate-url" type="url" placeholder="https://nesamate.vercel.app/api">
+        </label>
         <div class="admin-field-row">
           <label class="admin-field">
             <span>DEFAULT STEP (2–4)</span>
@@ -534,6 +546,6 @@
     };
     window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='40') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='41') }}"></script>
 </body>
 </html>

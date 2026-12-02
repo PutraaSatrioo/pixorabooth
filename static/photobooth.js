@@ -1563,6 +1563,9 @@
     const colabModelInput = document.getElementById('admin-colab-model');
     const gasInput = document.getElementById('admin-gas-url');
     const musicFolderInput = document.getElementById('admin-music-folder');
+    const sbAuthUrlInput = document.getElementById('admin-sb-auth-url');
+    const sbAuthKeyInput = document.getElementById('admin-sb-auth-key');
+    const nesamateUrlInput = document.getElementById('admin-nesamate-url');
     const stepsInput = document.getElementById('admin-steps');
     const gridWInput = document.getElementById('admin-grid-w');
     const gridHInput = document.getElementById('admin-grid-h');
@@ -1592,6 +1595,9 @@
         if (colabModelInput) colabModelInput.value = cfg.COLAB_IMAGE_MODEL || '';
         if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
         if (musicFolderInput) musicFolderInput.value = cfg.MUSIC_GDRIVE_FOLDER_ID || '';
+        if (sbAuthUrlInput) sbAuthUrlInput.value = cfg.SUPABASE_AUTH_URL || '';
+        if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
+        if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
         if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
@@ -1673,6 +1679,9 @@
             COLAB_IMAGE_MODEL: colabModelInput?.value.trim() || '',
             GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
             MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
+            SUPABASE_AUTH_URL: sbAuthUrlInput?.value.trim() || '',
+            SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
+            NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
             IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
             IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',

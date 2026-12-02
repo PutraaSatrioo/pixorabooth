@@ -643,6 +643,9 @@ _ADMIN_ALLOWED_KEYS = (
     'COLAB_IMAGE_MODEL',
     'GAS_WEBHOOK_URL',
     'MUSIC_GDRIVE_FOLDER_ID',
+    'SUPABASE_AUTH_URL',
+    'SUPABASE_AUTH_ANON_KEY',
+    'NESAMATE_API_BASE',
     'BONSAI_API_STEPS',
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
@@ -1217,12 +1220,14 @@ def _is_authorized_admin_request():
 @app.get('/')
 def index():
     _load_runtime_config()
+    auth_sb_url = (os.environ.get('SUPABASE_AUTH_URL') or os.environ.get('SUPABASE_URL') or '').strip()
+    auth_sb_key = (os.environ.get('SUPABASE_AUTH_ANON_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip()
     return render_template(
         'photobooth.html',
         styles=STYLES,
         frames_by_category=_list_frames_by_category(),
-        supabase_url=os.environ.get('SUPABASE_URL', '').strip(),
-        supabase_anon_key=os.environ.get('SUPABASE_ANON_KEY', '').strip(),
+        supabase_url=auth_sb_url,
+        supabase_anon_key=auth_sb_key,
         admin_emails=_allowed_admin_emails(),
     )
 
@@ -1243,6 +1248,9 @@ def admin_get_config():
         'COLAB_IMAGE_MODEL': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
         'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', '').strip(),
         'MUSIC_GDRIVE_FOLDER_ID': os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '').strip(),
+        'SUPABASE_AUTH_URL': (os.environ.get('SUPABASE_AUTH_URL') or os.environ.get('SUPABASE_URL') or '').strip(),
+        'SUPABASE_AUTH_ANON_KEY': (os.environ.get('SUPABASE_AUTH_ANON_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip(),
+        'NESAMATE_API_BASE': os.environ.get('NESAMATE_API_BASE', 'https://nesamate.vercel.app/api').strip(),
         'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
         'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
