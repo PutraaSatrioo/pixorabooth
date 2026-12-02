@@ -1528,9 +1528,22 @@
   // Admin Dashboard (Ubah API Colab langsung tanpa push GitHub)
   // ---------------------------------------------------------------------------
 
+  function getAdminHeaderEmail() {
+    if (guestEmail) return guestEmail;
+    if (!isMobile) {
+      const allowed = Array.isArray(window.PIXORA_ADMIN_EMAILS) ? window.PIXORA_ADMIN_EMAILS : [];
+      return allowed[0] || 'putrasatriositumeang@gmail.com';
+    }
+    return '';
+  }
+
   function updateAdminButtonVisibility() {
     const adminBtn = document.getElementById('admin-open-btn');
     if (!adminBtn) return;
+    if (!isMobile) {
+      adminBtn.hidden = false;
+      return;
+    }
     const allowed = Array.isArray(window.PIXORA_ADMIN_EMAILS) ? window.PIXORA_ADMIN_EMAILS : [];
     const current = (guestEmail || '').trim().toLowerCase();
     adminBtn.hidden = !(current && allowed.includes(current));
@@ -1566,7 +1579,7 @@
     async function loadAdminConfig() {
       try {
         const res = await fetch('/api/admin/config', {
-          headers: { 'x-admin-email': guestEmail || '' },
+          headers: { 'x-admin-email': getAdminHeaderEmail() },
         });
         const cfg = await res.json();
         if (!res.ok) throw new Error(cfg.error || 'Akses ditolak.');
@@ -1604,7 +1617,7 @@
       try {
         const res = await fetch('/api/admin/check-health', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-admin-email': guestEmail || '' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
             health_url: healthInput ? healthInput.value.trim() : '',
             api_url: apiInput ? apiInput.value.trim() : '',
@@ -1649,7 +1662,7 @@
       try {
         const res = await fetch('/api/admin/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-admin-email': guestEmail || '' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
             BIFROST_API_URL: bifrostInput?.value.trim() || '',
             IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
