@@ -3023,6 +3023,13 @@ body.is-mobile .step-selector-bar {
   box-shadow: 0 0 12px rgba(29, 60, 44, 0.7);
 }
 
+/* Sembunyikan seluruh tombol kembali ke NesaMate pada versi desktop */
+body:not(.is-mobile) .nesamate-btn,
+body:not(.is-mobile) .nesamate-loading-btn,
+body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
+  display: none !important;
+}
+
 @media (max-width: 900px) {
   .screen-view:not(.mobile-welcome-screen) {
     padding: 8px;
