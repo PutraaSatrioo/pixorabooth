@@ -443,6 +443,11 @@ def _get_http_session():
         return _HTTP_SESSION
 
 
+_NESAMATE_BOOTSTRAP_CACHE = {}
+_NESAMATE_BOOTSTRAP_AT = 0.0
+_NESAMATE_BOOTSTRAP_LOCK = threading.Lock()
+
+
 def _nesamate_config():
     api_base = os.environ.get('NESAMATE_API_BASE', '').strip().rstrip('/')
     if not api_base:
@@ -450,6 +455,40 @@ def _nesamate_config():
         api_base = f'{base_url}/api'
     pos_key = os.environ.get('NESAMATE_POS_KEY', '').strip()
     return api_base, pos_key
+
+
+def _nesamate_fetch_bootstrap(force=False):
+    """Fetch latest supabase_url & supabase_anon_key from NesaMate GET /api/pos/bootstrap (server-side)."""
+    global _NESAMATE_BOOTSTRAP_CACHE, _NESAMATE_BOOTSTRAP_AT
+    now = time.time()
+    with _NESAMATE_BOOTSTRAP_LOCK:
+        if not force and _NESAMATE_BOOTSTRAP_CACHE and (now - _NESAMATE_BOOTSTRAP_AT) < 60:
+            return dict(_NESAMATE_BOOTSTRAP_CACHE)
+        api_base, pos_key = _nesamate_config()
+        if not pos_key:
+            return dict(_NESAMATE_BOOTSTRAP_CACHE)
+        try:
+            resp = _get_http_session().get(
+                f'{api_base}/pos/bootstrap',
+                headers={'x-pos-key': pos_key},
+                timeout=6,
+            )
+            if resp.ok and resp.content:
+                data = resp.json()
+                if isinstance(data, dict):
+                    sb_url = (data.get('supabase_url') or '').strip()
+                    sb_key = (data.get('supabase_anon_key') or '').strip()
+                    if sb_url and sb_key:
+                        _NESAMATE_BOOTSTRAP_CACHE = {
+                            'supabase_url': sb_url,
+                            'supabase_anon_key': sb_key,
+                            'post_id': data.get('post_id'),
+                            'synced': True,
+                        }
+                        _NESAMATE_BOOTSTRAP_AT = now
+        except Exception as exc:
+            print(f'[NesaMate] Bootstrap sync notice: {exc}')
+        return dict(_NESAMATE_BOOTSTRAP_CACHE)
 
 
 def _nesamate_send_event(visitor_id, event_type, event_id=None, score=None, duration_s=None, extra_payload=None):
@@ -1220,8 +1259,20 @@ def _is_authorized_admin_request():
 @app.get('/')
 def index():
     _load_runtime_config()
-    auth_sb_url = (os.environ.get('SUPABASE_AUTH_URL') or os.environ.get('SUPABASE_URL') or '').strip()
-    auth_sb_key = (os.environ.get('SUPABASE_AUTH_ANON_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip()
+    bootstrap = _nesamate_fetch_bootstrap()
+    # Prioritas Login DB: NesaMate /api/pos/bootstrap (auto-sync dari setup.html) -> SUPABASE_AUTH_URL -> .env SUPABASE_URL
+    auth_sb_url = (
+        bootstrap.get('supabase_url')
+        or os.environ.get('SUPABASE_AUTH_URL')
+        or os.environ.get('SUPABASE_URL')
+        or ''
+    ).strip()
+    auth_sb_key = (
+        bootstrap.get('supabase_anon_key')
+        or os.environ.get('SUPABASE_AUTH_ANON_KEY')
+        or os.environ.get('SUPABASE_ANON_KEY')
+        or ''
+    ).strip()
     return render_template(
         'photobooth.html',
         styles=STYLES,
@@ -1230,6 +1281,16 @@ def index():
         supabase_anon_key=auth_sb_key,
         admin_emails=_allowed_admin_emails(),
     )
+
+
+@app.get('/api/nesamate/bootstrap')
+def nesamate_bootstrap_proxy():
+    data = _nesamate_fetch_bootstrap(force=True)
+    return jsonify({
+        'synced': bool(data.get('synced')),
+        'supabase_url': data.get('supabase_url', ''),
+        'supabase_anon_key': data.get('supabase_anon_key', ''),
+    })
 
 
 @app.get('/api/admin/config')
