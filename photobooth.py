@@ -1202,7 +1202,7 @@ def _update_progress(job_id, phase, pct):
 
 
 def _allowed_admin_emails():
-    raw = os.environ.get('ADMIN_EMAILS', 'putrasatriositumeang@gmail.com')
+    raw = os.environ.get('ADMIN_EMAILS', 'putrasatriositumeang@gmail.com,putrasatrio940@gmail.com')
     return [e.strip().lower() for e in raw.split(',') if e.strip()]
 
 
