@@ -3058,3 +3058,207 @@ body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
     border-radius: 0;
   }
 }
+
+
+/* ========================================================================= */
+/* ADMIN BUTTON (TOP-LEFT) & ADMIN DASHBOARD MODAL                           */
+/* ========================================================================= */
+
+.admin-fab-btn {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  z-index: 12000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(246, 242, 233, 0.35);
+  background: rgba(29, 60, 44, 0.92);
+  color: #f6f2e9;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease, background-color 0.15s ease;
+}
+
+.admin-fab-btn:hover {
+  background: var(--forest-deep);
+  transform: translateY(-1px);
+}
+
+.admin-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 16000;
+  background: rgba(15, 31, 22, 0.72);
+  backdrop-filter: blur(5px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.admin-modal-card {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--sage);
+}
+
+.admin-header h2 {
+  margin: 4px 0 4px;
+  font-size: 24px;
+  color: var(--ink);
+}
+
+.admin-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.admin-health-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.admin-health-status {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.admin-health-status.is-ok {
+  color: #1d6b3c;
+  font-weight: 700;
+}
+
+.admin-health-status.is-err {
+  color: #b43228;
+  font-weight: 700;
+}
+
+.admin-check-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--forest);
+  background: #edf3ee;
+  color: var(--forest);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.admin-field span {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.admin-field span small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.admin-field input {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  outline: none;
+}
+
+.admin-field input:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px rgba(29, 60, 44, 0.14);
+}
+
+.admin-field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-storage-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.admin-save-btn {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 999px;
+  background: var(--forest);
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(21, 45, 32, 0.24);
+}
+
+.admin-save-btn:hover {
+  background: var(--forest-deep);
+}

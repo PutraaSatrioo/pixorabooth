@@ -604,9 +604,158 @@ def _extract_image_bytes_from_chat_result(result, session):
 
 _API_RR_INDEX = 0
 _API_RR_LOCK = threading.Lock()
+_RUNTIME_CFG_LOCK = threading.Lock()
+_RUNTIME_CFG_CACHE = {}
+_RUNTIME_CFG_FETCHED_AT = 0.0
+_RUNTIME_CFG_FILE = '/tmp/pixora_runtime_config.json' if os.environ.get('VERCEL') else os.path.join(ROOT, '.runtime_config.json')
+_ADMIN_ALLOWED_KEYS = (
+    'IMAGE_HEALTH_URL',
+    'IMAGE_API_URL',
+    'BONSAI_API_STEPS',
+    'IMAGE_API_GRID_WIDTH',
+    'IMAGE_API_GRID_HEIGHT',
+)
+
+
+def _supabase_rest_headers():
+    sb_url = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
+    sb_key = (os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip()
+    if not sb_url or not sb_key:
+        return None, None
+    return sb_url, {
+        'apikey': sb_key,
+        'Authorization': f'Bearer {sb_key}',
+        'Content-Type': 'application/json',
+    }
+
+
+def _load_runtime_config(force=False):
+    """Load runtime API overrides from Supabase (if configured) or local /tmp JSON."""
+    global _RUNTIME_CFG_CACHE, _RUNTIME_CFG_FETCHED_AT
+    now = time.time()
+    with _RUNTIME_CFG_LOCK:
+        if not force and (now - _RUNTIME_CFG_FETCHED_AT) < 15:
+            return dict(_RUNTIME_CFG_CACHE)
+
+        merged = {}
+        if os.path.isfile(_RUNTIME_CFG_FILE):
+            try:
+                with open(_RUNTIME_CFG_FILE, 'r', encoding='utf-8') as fh:
+                    data = json.load(fh)
+                if isinstance(data, dict):
+                    merged.update({k: str(v) for k, v in data.items() if k in _ADMIN_ALLOWED_KEYS and v is not None})
+            except Exception:
+                pass
+
+        sb_url, sb_headers = _supabase_rest_headers()
+        if sb_url and sb_headers:
+            try:
+                resp = _get_http_session().get(
+                    f'{sb_url}/rest/v1/pixora_config?id=eq.colab_api&select=config',
+                    headers=sb_headers,
+                    timeout=5,
+                )
+                if resp.ok:
+                    rows = resp.json()
+                    if isinstance(rows, list) and rows and isinstance(rows[0].get('config'), dict):
+                        for k, v in rows[0]['config'].items():
+                            if k in _ADMIN_ALLOWED_KEYS and v is not None and str(v).strip():
+                                merged[k] = str(v).strip()
+            except Exception:
+                pass
+
+        for k, v in merged.items():
+            if v:
+                os.environ[k] = v
+        _RUNTIME_CFG_CACHE = merged
+        _RUNTIME_CFG_FETCHED_AT = now
+        return dict(merged)
+
+
+def _update_local_env_file(updates):
+    """Persist updated KEY=value pairs into local .env file when writable."""
+    env_path = os.path.join(ROOT, '.env')
+    if os.environ.get('VERCEL') or not os.path.isfile(env_path):
+        return False
+    try:
+        with open(env_path, 'r', encoding='utf-8') as fh:
+            lines = fh.readlines()
+        remaining = dict(updates)
+        new_lines = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith('#') and '=' in stripped:
+                key = stripped.split('=', 1)[0].strip()
+                if key in remaining:
+                    new_lines.append(f'{key}={remaining.pop(key)}\n')
+                    continue
+            new_lines.append(line)
+        for key, val in remaining.items():
+            new_lines.append(f'{key}={val}\n')
+        with open(env_path, 'w', encoding='utf-8') as fh:
+            fh.writelines(new_lines)
+        return True
+    except OSError:
+        return False
+
+
+def _save_runtime_config(updates):
+    """Save admin API updates to os.environ, local .env, /tmp JSON, and Supabase (if configured)."""
+    global _RUNTIME_CFG_CACHE, _RUNTIME_CFG_FETCHED_AT
+    clean = {k: str(v).strip() for k, v in updates.items() if k in _ADMIN_ALLOWED_KEYS and str(v).strip()}
+    if not clean:
+        return {'saved_env': False, 'saved_supabase': False, 'saved_tmp': False}
+
+    # Auto-derive IMAGE_HEALTH_URL from IMAGE_API_URL if not provided
+    if 'IMAGE_API_URL' in clean and 'IMAGE_HEALTH_URL' not in clean:
+        first_api = clean['IMAGE_API_URL'].split(',')[0].strip()
+        if '/v1/chat/completions' in first_api:
+            clean['IMAGE_HEALTH_URL'] = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
+
+    with _RUNTIME_CFG_LOCK:
+        merged = dict(_RUNTIME_CFG_CACHE)
+        merged.update(clean)
+        for k, v in clean.items():
+            os.environ[k] = v
+        _RUNTIME_CFG_CACHE = merged
+        _RUNTIME_CFG_FETCHED_AT = time.time()
+
+    saved_tmp = False
+    try:
+        with open(_RUNTIME_CFG_FILE, 'w', encoding='utf-8') as fh:
+            json.dump(merged, fh, indent=2)
+        saved_tmp = True
+    except OSError:
+        pass
+
+    saved_env = _update_local_env_file(clean)
+
+    saved_supabase = False
+    sb_url, sb_headers = _supabase_rest_headers()
+    if sb_url and sb_headers:
+        try:
+            headers = dict(sb_headers)
+            headers['Prefer'] = 'resolution=merge-duplicates'
+            resp = _get_http_session().post(
+                f'{sb_url}/rest/v1/pixora_config',
+                headers=headers,
+                json={'id': 'colab_api', 'config': merged},
+                timeout=8,
+            )
+            saved_supabase = resp.ok
+        except Exception:
+            pass
+
+    return {
+        'saved_env': saved_env,
+        'saved_supabase': saved_supabase,
+        'saved_tmp': saved_tmp,
+        'config': merged,
+    }
 
 
 def _get_image_api_endpoints():
+    _load_runtime_config()
     raw = os.environ.get('IMAGE_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions')
     endpoints = [u.strip() for u in raw.split(',') if u.strip()]
     return endpoints or ['https://bifrost.hcm-lab.id/v1/chat/completions']
@@ -1021,13 +1170,69 @@ def _update_progress(job_id, phase, pct):
 
 @app.get('/')
 def index():
+    _load_runtime_config()
+    admin_emails = [e.strip().lower() for e in os.environ.get('ADMIN_EMAILS', '').split(',') if e.strip()]
     return render_template(
         'photobooth.html',
         styles=STYLES,
         frames_by_category=_list_frames_by_category(),
         supabase_url=os.environ.get('SUPABASE_URL', '').strip(),
         supabase_anon_key=os.environ.get('SUPABASE_ANON_KEY', '').strip(),
+        admin_emails=admin_emails,
     )
+
+
+@app.get('/api/admin/config')
+def admin_get_config():
+    _load_runtime_config(force=True)
+    sb_url, _ = _supabase_rest_headers()
+    return jsonify({
+        'IMAGE_HEALTH_URL': os.environ.get('IMAGE_HEALTH_URL', '').strip(),
+        'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', '').strip(),
+        'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
+        'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
+        'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
+        'is_vercel': bool(os.environ.get('VERCEL')),
+        'supabase_configured': bool(sb_url),
+        'pin_required': bool(os.environ.get('ADMIN_PIN', '').strip()),
+    })
+
+
+@app.post('/api/admin/config')
+def admin_set_config():
+    body = request.get_json(silent=True) or {}
+    expected_pin = os.environ.get('ADMIN_PIN', '').strip()
+    if expected_pin and str(body.get('pin', '')).strip() != expected_pin:
+        return jsonify(ok=False, error='PIN Admin salah.'), 403
+    updates = {k: body.get(k) for k in _ADMIN_ALLOWED_KEYS if body.get(k) is not None and str(body.get(k)).strip()}
+    if not updates:
+        return jsonify(ok=False, error='Tidak ada perubahan konfigurasi.'), 400
+    res = _save_runtime_config(updates)
+    return jsonify(ok=True, **res)
+
+
+@app.post('/api/admin/check-health')
+def admin_check_health():
+    body = request.get_json(silent=True) or {}
+    health_url = (body.get('health_url') or '').strip()
+    api_url = (body.get('api_url') or '').strip()
+    if not health_url and api_url:
+        first_api = api_url.split(',')[0].strip()
+        if '/v1/chat/completions' in first_api:
+            health_url = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
+    if not health_url:
+        _load_runtime_config()
+        health_url = os.environ.get('IMAGE_HEALTH_URL', '').strip()
+    if not health_url:
+        return jsonify(ok=False, error='IMAGE_HEALTH_URL kosong.'), 400
+    try:
+        t0 = time.time()
+        resp = _get_http_session().get(health_url, timeout=12)
+        dt_ms = int((time.time() - t0) * 1000)
+        data = resp.json() if resp.content else {}
+        return jsonify(ok=resp.ok, status_code=resp.status_code, latency_ms=dt_ms, health=data, url=health_url)
+    except Exception as exc:
+        return jsonify(ok=False, error=str(exc), url=health_url), 502
 
 
 @app.get('/styles/<path:filename>')

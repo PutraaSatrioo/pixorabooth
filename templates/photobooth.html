@@ -9,11 +9,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='44') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='45') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
   <video id="tracking-camera" autoplay playsinline muted aria-hidden="true" tabindex="-1"></video>
+
+  <!-- Tombol Admin di pojok kiri atas -->
+  <button id="admin-open-btn" class="admin-fab-btn" type="button" title="Dashboard Admin API">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>ADMIN</span>
+  </button>
 
   <!-- Orange Full-Screen Hand-Tracking Cursor -->
   <div id="hand-cursor" class="hand-cursor" style="display: none;">
@@ -426,6 +432,56 @@
     </div>
   </div>
 
+  <!-- Admin Dashboard Modal -->
+  <div class="admin-modal" id="admin-modal" hidden>
+    <div class="admin-modal-card">
+      <button class="qr-close-btn" id="admin-close-btn" type="button" aria-label="Tutup">&times;</button>
+      <div class="admin-header">
+        <span class="admin-eyebrow">PIXORA &middot; PANEL ADMIN</span>
+        <h2>Pengaturan API Colab</h2>
+        <p>Ubah URL Google Colab secara langsung tanpa perlu push ke GitHub.</p>
+      </div>
+
+      <div class="admin-health-bar">
+        <span class="admin-health-status" id="admin-health-status">Status: belum dicek</span>
+        <button class="admin-check-btn" id="admin-check-health-btn" type="button">CEK HEALTH</button>
+      </div>
+
+      <form id="admin-config-form" class="admin-form">
+        <label class="admin-field">
+          <span>IMAGE_API_URL <small>(otomatis mengisi Health URL)</small></span>
+          <input id="admin-api-url" type="url" placeholder="https://xxxx.trycloudflare.com/v1/chat/completions" required>
+        </label>
+        <label class="admin-field">
+          <span>IMAGE_HEALTH_URL</span>
+          <input id="admin-health-url" type="url" placeholder="https://xxxx.trycloudflare.com/health">
+        </label>
+        <div class="admin-field-row">
+          <label class="admin-field">
+            <span>DEFAULT STEP (2–4)</span>
+            <input id="admin-steps" type="number" min="2" max="4" value="4">
+          </label>
+          <label class="admin-field">
+            <span>GRID WIDTH</span>
+            <input id="admin-grid-w" type="number" min="256" max="1536" step="16" value="512">
+          </label>
+          <label class="admin-field">
+            <span>GRID HEIGHT</span>
+            <input id="admin-grid-h" type="number" min="256" max="1536" step="16" value="384">
+          </label>
+        </div>
+        <label class="admin-field" id="admin-pin-wrap" hidden>
+          <span>PIN ADMIN</span>
+          <input id="admin-pin" type="password" placeholder="Masukkan PIN Admin">
+        </label>
+        <p class="admin-storage-note" id="admin-storage-note"></p>
+        <div class="admin-actions">
+          <button class="admin-save-btn" id="admin-save-btn" type="submit">SIMPAN &amp; AKTIFKAN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast" id="toast" role="status"></div>
 
@@ -436,7 +492,8 @@
       url: {{ supabase_url | tojson }},
       anonKey: {{ supabase_anon_key | tojson }}
     };
+    window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='35') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='36') }}"></script>
 </body>
 </html>

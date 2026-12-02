@@ -1135,6 +1135,7 @@
     guestEmail = email;
     guestName = displayName;
     if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+    updateAdminButtonVisibility();
     if (isMobile && document.body.dataset.mobileStep === 'welcome') {
       setMobileStep('style');
       notify(`Halo, ${guestName}! Login Google berhasil.`);
@@ -1393,6 +1394,7 @@
     guestEmail = user.email || '';
     guestName = (user.display_name || (guestEmail ? guestEmail.split('@')[0] : '') || 'Sobat Pixora').slice(0, 32);
     if (guestGreeting) guestGreeting.textContent = `Halo, ${guestName}`;
+    updateAdminButtonVisibility();
 
     const nameInput = document.getElementById('guest-name');
     if (nameInput) nameInput.value = guestName;
@@ -1505,9 +1507,149 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Admin Dashboard (Ubah API Colab langsung tanpa push GitHub)
+  // ---------------------------------------------------------------------------
+
+  function updateAdminButtonVisibility() {
+    const adminBtn = document.getElementById('admin-open-btn');
+    if (!adminBtn) return;
+    const allowed = Array.isArray(window.PIXORA_ADMIN_EMAILS) ? window.PIXORA_ADMIN_EMAILS : [];
+    // Jika ADMIN_EMAILS belum diisi, tampilkan langsung tombol admin di kiri atas
+    if (!allowed.length) {
+      adminBtn.hidden = false;
+      return;
+    }
+    const current = (guestEmail || '').trim().toLowerCase();
+    adminBtn.hidden = !allowed.includes(current);
+  }
+
+  function setupAdminDashboard() {
+    const openBtn = document.getElementById('admin-open-btn');
+    const modal = document.getElementById('admin-modal');
+    const closeBtn = document.getElementById('admin-close-btn');
+    const form = document.getElementById('admin-config-form');
+    const apiInput = document.getElementById('admin-api-url');
+    const healthInput = document.getElementById('admin-health-url');
+    const stepsInput = document.getElementById('admin-steps');
+    const gridWInput = document.getElementById('admin-grid-w');
+    const gridHInput = document.getElementById('admin-grid-h');
+    const pinWrap = document.getElementById('admin-pin-wrap');
+    const pinInput = document.getElementById('admin-pin');
+    const statusEl = document.getElementById('admin-health-status');
+    const noteEl = document.getElementById('admin-storage-note');
+    const checkBtn = document.getElementById('admin-check-health-btn');
+    const saveBtn = document.getElementById('admin-save-btn');
+    if (!openBtn || !modal) return;
+
+    updateAdminButtonVisibility();
+
+    async function loadAdminConfig() {
+      try {
+        const res = await fetch('/api/admin/config');
+        const cfg = await res.json();
+        if (apiInput) apiInput.value = cfg.IMAGE_API_URL || '';
+        if (healthInput) healthInput.value = cfg.IMAGE_HEALTH_URL || '';
+        if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
+        if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
+        if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
+        if (pinWrap) pinWrap.hidden = !cfg.pin_required;
+        if (noteEl) {
+          if (!cfg.is_vercel) {
+            noteEl.textContent = 'Mode Lokal: perubahan langsung disimpan permanen ke file .env dan langsung aktif.';
+          } else if (cfg.supabase_configured) {
+            noteEl.textContent = 'Mode Vercel + Supabase: perubahan disimpan ke tabel pixora_config di Supabase & langsung aktif ke semua pengunjung tanpa push GitHub.';
+          } else {
+            noteEl.textContent = 'Mode Vercel (tanpa Supabase): perubahan langsung aktif di memori server saat ini. Untuk permanen di semua instance Vercel tanpa push GitHub, isi SUPABASE_URL & SUPABASE_ANON_KEY.';
+          }
+        }
+      } catch (err) {
+        notify('Gagal memuat konfigurasi admin: ' + err.message);
+      }
+    }
+
+    async function checkHealth() {
+      if (!statusEl) return;
+      statusEl.className = 'admin-health-status';
+      statusEl.textContent = 'Mengecek server Colab...';
+      try {
+        const res = await fetch('/api/admin/check-health', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            health_url: healthInput ? healthInput.value.trim() : '',
+            api_url: apiInput ? apiInput.value.trim() : '',
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          const gpu = (data.health && data.health.gpu) || 'GPU';
+          const batch = (data.health && data.health.max_batch) || 1;
+          statusEl.className = 'admin-health-status is-ok';
+          statusEl.textContent = `ONLINE · ${gpu} (max_batch=${batch}) · ${data.latency_ms}ms`;
+        } else {
+          statusEl.className = 'admin-health-status is-err';
+          statusEl.textContent = `OFFLINE · ${data.error || 'HTTP ' + (data.status_code || res.status)}`;
+        }
+      } catch (err) {
+        statusEl.className = 'admin-health-status is-err';
+        statusEl.textContent = 'OFFLINE · ' + err.message;
+      }
+    }
+
+    // Auto-fill IMAGE_HEALTH_URL saat admin paste IMAGE_API_URL
+    apiInput?.addEventListener('input', () => {
+      const val = apiInput.value.trim().split(',')[0].trim();
+      if (healthInput && val.includes('/v1/chat/completions')) {
+        healthInput.value = val.split('/v1/chat/completions')[0].replace(/\/$/, '') + '/health';
+      }
+    });
+
+    openBtn.addEventListener('click', async () => {
+      modal.hidden = false;
+      await loadAdminConfig();
+      checkHealth();
+    });
+    closeBtn?.addEventListener('click', () => { modal.hidden = true; });
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    checkBtn?.addEventListener('click', checkHealth);
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'MENYIMPAN...'; }
+      try {
+        const res = await fetch('/api/admin/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            IMAGE_API_URL: apiInput?.value.trim() || '',
+            IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
+            BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
+            IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
+            IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
+            pin: pinInput?.value.trim() || '',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan.');
+        const targets = [];
+        if (data.saved_env) targets.push('.env');
+        if (data.saved_supabase) targets.push('Supabase');
+        if (!targets.length) targets.push('Runtime Server');
+        notify(`API berhasil diperbarui (${targets.join(' + ')})!`);
+        await checkHealth();
+      } catch (err) {
+        notify('Gagal simpan API: ' + err.message);
+      } finally {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'SIMPAN & AKTIFKAN'; }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Initialization
   // ---------------------------------------------------------------------------
 
+  setupAdminDashboard();
   setupStepSelector();
   setupStyleCards();
   if (isMobile) {
