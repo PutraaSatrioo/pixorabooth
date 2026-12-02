@@ -456,6 +456,14 @@
           <span>IMAGE_HEALTH_URL</span>
           <input id="admin-health-url" type="url" placeholder="https://xxxx.trycloudflare.com/health">
         </label>
+        <label class="admin-field">
+          <span>API GOOGLE DRIVE (GAS_WEBHOOK_URL)</span>
+          <input id="admin-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+        </label>
+        <label class="admin-field">
+          <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
+          <input id="admin-music-folder" type="text" placeholder="1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC">
+        </label>
         <div class="admin-field-row">
           <label class="admin-field">
             <span>DEFAULT STEP (2–4)</span>
@@ -494,6 +502,6 @@
     };
     window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='36') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='37') }}"></script>
 </body>
 </html>

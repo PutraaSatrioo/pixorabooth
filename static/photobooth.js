@@ -1530,6 +1530,8 @@
     const form = document.getElementById('admin-config-form');
     const apiInput = document.getElementById('admin-api-url');
     const healthInput = document.getElementById('admin-health-url');
+    const gasInput = document.getElementById('admin-gas-url');
+    const musicFolderInput = document.getElementById('admin-music-folder');
     const stepsInput = document.getElementById('admin-steps');
     const gridWInput = document.getElementById('admin-grid-w');
     const gridHInput = document.getElementById('admin-grid-h');
@@ -1549,6 +1551,8 @@
         const cfg = await res.json();
         if (apiInput) apiInput.value = cfg.IMAGE_API_URL || '';
         if (healthInput) healthInput.value = cfg.IMAGE_HEALTH_URL || '';
+        if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
+        if (musicFolderInput) musicFolderInput.value = cfg.MUSIC_GDRIVE_FOLDER_ID || '';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
         if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
@@ -1623,6 +1627,8 @@
           body: JSON.stringify({
             IMAGE_API_URL: apiInput?.value.trim() || '',
             IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
+            GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
+            MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
             IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
             IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',

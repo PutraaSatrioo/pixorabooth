@@ -611,6 +611,8 @@ _RUNTIME_CFG_FILE = '/tmp/pixora_runtime_config.json' if os.environ.get('VERCEL'
 _ADMIN_ALLOWED_KEYS = (
     'IMAGE_HEALTH_URL',
     'IMAGE_API_URL',
+    'GAS_WEBHOOK_URL',
+    'MUSIC_GDRIVE_FOLDER_ID',
     'BONSAI_API_STEPS',
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
@@ -1189,6 +1191,8 @@ def admin_get_config():
     return jsonify({
         'IMAGE_HEALTH_URL': os.environ.get('IMAGE_HEALTH_URL', '').strip(),
         'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', '').strip(),
+        'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', '').strip(),
+        'MUSIC_GDRIVE_FOLDER_ID': os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '').strip(),
         'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
         'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
@@ -1438,6 +1442,7 @@ def upload_drive(job_id):
                 'email_sent_to': job.get('email_sent_to') or guest_email,
             })
 
+    _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     result = gdrive_uploader.upload_job_to_drive(job_id, job_path, guest_name, guest_email=guest_email)
     with JOBS_LOCK:
