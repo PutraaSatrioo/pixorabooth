@@ -3445,3 +3445,36 @@ body.is-mobile .ai-selector-bar {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+
+/* Center result photo cards horizontally regardless of whether 2, 3, or 4 cards are shown */
+.deliverables-grid {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.deliverables-grid .deliverable-card {
+  flex: 1 1 240px;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+}
+
+.deliverables-grid .deliverable-label {
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .deliverables-grid {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .deliverables-grid .deliverable-card {
+    max-width: 420px;
+    width: 100%;
+  }
+}
