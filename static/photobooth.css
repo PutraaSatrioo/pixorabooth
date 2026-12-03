@@ -3015,12 +3015,22 @@ body.is-mobile .step-selector-bar {
 
 .hand-cursor .cursor-dot,
 .hand-cursor .cursor-ring {
-  border-color: var(--forest);
+  border-color: #ffd000;
 }
 
 .hand-cursor .cursor-dot {
-  background: var(--forest);
-  box-shadow: 0 0 12px rgba(29, 60, 44, 0.7);
+  background: #ffd000;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 208, 0, 0.95);
+}
+
+.hand-cursor .cursor-ring {
+  box-shadow: 0 0 12px rgba(255, 208, 0, 0.7);
+}
+
+.hand-cursor.pinching .cursor-dot {
+  background: #ffffff;
+  border-color: #ffd000;
 }
 
 /* Sembunyikan seluruh tombol kembali ke NesaMate pada versi desktop */
@@ -3447,34 +3457,210 @@ body.is-mobile .ai-selector-bar {
 }
 
 
-/* Center result photo cards horizontally regardless of whether 2, 3, or 4 cards are shown */
+/* Center result photo cards horizontally with strict height containment (no overlap!) */
+.result-section {
+  padding: 16px 24px;
+  gap: 12px;
+}
+
+.result-title h2 {
+  font-size: 28px;
+}
+
+.desktop-late-email-box {
+  margin: 8px auto 0;
+  max-width: 640px;
+  padding: 8px 14px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .deliverables-grid {
   display: flex;
   justify-content: center;
   align-items: stretch;
-  gap: 18px;
-  flex-wrap: wrap;
+  gap: 16px;
+  flex-wrap: nowrap;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .deliverables-grid .deliverable-card {
-  flex: 1 1 240px;
-  max-width: 340px;
-  width: 100%;
+  flex: 0 1 310px;
+  max-width: 310px;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   text-align: center;
+  padding: 10px;
+}
+
+.deliverables-grid .deliverable-media {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  margin-bottom: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.deliverables-grid .deliverable-media img,
+.deliverables-grid .deliverable-media video {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .deliverables-grid .deliverable-label {
+  flex: 0 0 auto;
   text-align: center;
+  margin: 0 0 6px 0;
+}
+
+.deliverables-grid .deliverable-download-btn {
+  flex: 0 0 auto;
+  height: 32px;
+}
+
+.download-btn-drive,
+.download-btn-ig {
+  height: 54px;
+}
+
+.result-actions {
+  padding-top: 10px;
+}
+
+.restart-btn {
+  height: 50px;
 }
 
 @media (max-width: 900px) {
   .deliverables-grid {
     flex-direction: column;
     align-items: center;
+    flex: 0 0 auto;
+    overflow: visible;
   }
 
   .deliverables-grid .deliverable-card {
+    flex: 0 0 auto;
     max-width: 420px;
     width: 100%;
+    height: auto;
+    max-height: none;
   }
+
+  .deliverables-grid .deliverable-media {
+    flex: 0 0 auto;
+    height: 300px;
+  }
+}
+
+
+/* ========================================================================= */
+/* DESKTOP WELCOME LAYOUT: Keyboard on Right, Name+Email at Bottom, Big DONE */
+/* ========================================================================= */
+
+.screen-view {
+  padding: 8px 10px;
+}
+
+.welcome-container {
+  padding: 12px 16px;
+  gap: 10px;
+}
+
+.welcome-top-row {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.welcome-sidebar {
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.welcome-sidebar .sibi-card {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+}
+
+.welcome-sidebar .sibi-help-card {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+}
+
+.welcome-sidebar .welcome-keyboard-row {
+  flex: 1 1 auto;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.welcome-sidebar .virtual-keyboard {
+  padding: 10px 10px;
+  gap: 6px;
+  justify-content: center;
+}
+
+.welcome-sidebar .key-row {
+  gap: 5px;
+}
+
+.welcome-sidebar .key-row-mid {
+  padding: 0 3.5%;
+}
+
+.welcome-sidebar .key-row-bot {
+  padding: 0 10%;
+}
+
+.welcome-sidebar .letter-key,
+.welcome-sidebar .function-key {
+  height: clamp(36px, 4.6vh, 48px);
+  font-size: clamp(13px, 1.15vw, 17px);
+}
+
+.welcome-bottom-inputs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 10px 16px;
+}
+
+.welcome-input-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-bottom-inputs .input-wrapper input,
+.welcome-bottom-inputs .input-wrapper input#desktop-guest-email {
+  height: 46px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.done-bar-button {
+  height: 78px;
+  font-size: 24px;
+  letter-spacing: 0.2em;
+}
+
+.done-bar-button .btn-arrow {
+  font-size: 26px;
 }

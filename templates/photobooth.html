@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='50') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='53') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -49,21 +49,9 @@
           </div>
         </div>
 
-        <!-- Right: 3 Stacked Panels (Input NAMAMU, PREDIKSI SIBI, Bantuan SIBI) -->
+        <!-- Right: PREDIKSI SIBI + Bantuan SIBI + Virtual Keyboard -->
         <div class="welcome-sidebar">
-          <!-- Card 1: Input NAMAMU & EMAIL -->
-          <div class="sidebar-card input-name-card">
-            <label for="guest-name" class="card-label">INPUT NAMAMU</label>
-            <div class="input-wrapper">
-              <input id="guest-name" name="guest_name" type="text" maxlength="32" autocomplete="off" value="UNESA" placeholder="Contoh: UNESA" required>
-            </div>
-            <label for="desktop-guest-email" class="card-label desktop-email-label">EMAIL GOOGLE (OPSIONAL)</label>
-            <div class="input-wrapper">
-              <input id="desktop-guest-email" name="guest_email" type="email" maxlength="96" autocomplete="email" placeholder="nama@gmail.com (untuk kirim link Drive)">
-            </div>
-          </div>
-
-          <!-- Card 2: PREDIKSI SIBI: huruf + status -->
+          <!-- Card 1: PREDIKSI SIBI: huruf + status -->
           <div class="sidebar-card sibi-card" id="sibi-prediction" aria-live="polite">
             <div class="sibi-card-header">
               <span class="card-label">PREDIKSI SIBI</span>
@@ -87,7 +75,7 @@
             </div>
           </div>
 
-          <!-- Card 3: ? Bantuan: cara pakai bahasa SIBI -->
+          <!-- Card 2: ? Bantuan: cara pakai bahasa SIBI -->
           <div class="sidebar-card sibi-help-card">
             <div class="card-label">? BANTUAN: CARA PAKAI BAHASA SIBI</div>
             <ul class="sibi-help-list">
@@ -96,15 +84,31 @@
               <li>Mendukung 24 huruf statis (A&ndash;I, K&ndash;Y). Untuk J, Z, atau spasi, gunakan keyboard di bawah.</li>
             </ul>
           </div>
+
+          <!-- Card 3: Virtual Keyboard di sisi kanan -->
+          <div class="welcome-keyboard-row">
+            <div id="virtual-keyboard" class="virtual-keyboard" aria-label="Keyboard layar"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Middle: Virtual Keyboard -->
-      <div class="welcome-keyboard-row">
-        <div id="virtual-keyboard" class="virtual-keyboard" aria-label="Keyboard layar"></div>
+      <!-- Bottom Inputs: Nama & Email berdampingan di bawah -->
+      <div class="sidebar-card input-name-card welcome-bottom-inputs">
+        <div class="welcome-input-group">
+          <label for="guest-name" class="card-label">INPUT NAMAMU</label>
+          <div class="input-wrapper">
+            <input id="guest-name" name="guest_name" type="text" maxlength="32" autocomplete="off" value="UNESA" placeholder="Contoh: UNESA" required>
+          </div>
+        </div>
+        <div class="welcome-input-group">
+          <label for="desktop-guest-email" class="card-label">EMAIL GOOGLE (OPSIONAL)</label>
+          <div class="input-wrapper">
+            <input id="desktop-guest-email" name="guest_email" type="email" maxlength="96" autocomplete="email" placeholder="nama@gmail.com (untuk kirim link Drive)">
+          </div>
+        </div>
       </div>
 
-      <!-- Bottom: DONE Button -->
+      <!-- Bottom: Big DONE Button -->
       <div class="welcome-bottom-row">
         <button class="done-bar-button" id="name-done" type="button">
           <span>DONE</span>
