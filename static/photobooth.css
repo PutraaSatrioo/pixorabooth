@@ -3656,9 +3656,65 @@ body.is-mobile .ai-selector-bar {
 }
 
 .done-bar-button {
+  position: relative;
+  overflow: hidden;
   height: 78px;
   font-size: 24px;
   letter-spacing: 0.2em;
+  gap: 14px;
+}
+
+.done-bar-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 208, 0, 0.28);
+  transform-origin: left center;
+  transform: scaleX(var(--thumbs-progress, 0));
+  transition: transform 0.08s linear;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.done-bar-button > * {
+  position: relative;
+  z-index: 1;
+}
+
+.done-bar-button.is-thumbs-holding {
+  box-shadow: 0 0 0 3px #ffd000, 0 10px 28px rgba(255, 208, 0, 0.35);
+}
+
+.done-thumbs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.done-bar-button.is-thumbs-holding .done-thumbs-icon {
+  background: #ffd000;
+  color: #152d20;
+  border-color: #ffd000;
+  transform: scale(1.1);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.done-gesture-hint {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(246, 242, 233, 0.92);
 }
 
 .done-bar-button .btn-arrow {

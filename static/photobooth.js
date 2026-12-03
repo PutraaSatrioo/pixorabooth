@@ -47,9 +47,16 @@
   let committedSibiPose = '';
   const sibiConfirmMs = 3000;
   const sibiConfidenceThreshold = 0.72;
+  let thumbsUpSince = 0;
+  let thumbsUpCooldown = false;
+  const thumbsUpConfirmMs = 2000;
   let toastTimer = null;
 
   // Hand tracking state
+  const isMac = /Mac|Macintosh/i.test(navigator.platform || navigator.userAgent || '');
+  let handControlEnabled = true;
+  let mediaPipeStarted = false;
+  let cameraReconnectTimer = null;
   let isPinching = false;
   let pinchCooldown = false;
   let cursorX = window.innerWidth / 2;
@@ -130,9 +137,60 @@
     return { letter: sibiModel.classes[best], confidence: probabilities[best] / total };
   }
 
+  function resetThumbsUpState() {
+    thumbsUpSince = 0;
+    const btn = document.getElementById('name-done');
+    if (btn) {
+      btn.classList.remove('is-thumbs-holding');
+      btn.style.setProperty('--thumbs-progress', '0');
+    }
+  }
+
+  function isThumbsUpGesture(landmarks) {
+    if (!landmarks || landmarks.length !== 21) return false;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const wrist = landmarks[0];
+    const thumbMcp = landmarks[2];
+    const thumbIp = landmarks[3];
+    const thumbTip = landmarks[4];
+    const indexMcp = landmarks[5];
+    const indexPip = landmarks[6];
+    const indexTip = landmarks[8];
+    const middleMcp = landmarks[9];
+
+    const palmSize = dist(wrist, middleMcp);
+    if (palmSize < 0.04) return false;
+
+    // 1. Ibu jari mengarah lurus ke atas & terpisah jelas dari jari telunjuk (tidak tertukar dengan huruf SIBI 'A')
+    const thumbPointingUp =
+      thumbTip.y < thumbIp.y &&
+      thumbIp.y < thumbMcp.y &&
+      (thumbMcp.y - thumbTip.y) > 0.42 * palmSize &&
+      thumbTip.y < Math.min(indexMcp.y, indexPip.y) - 0.16 * palmSize &&
+      dist(thumbTip, indexPip) > 0.42 * palmSize &&
+      dist(thumbTip, indexTip) > 0.42 * palmSize;
+    if (!thumbPointingUp) return false;
+
+    // 2. Keempat jari lainnya terlipat/mengepal (rotation-invariant, cocok untuk posisi jempol menyamping maupun tegak)
+    const fingers = [
+      [5, 6, 8],
+      [9, 10, 12],
+      [13, 14, 16],
+      [17, 18, 20]
+    ];
+    let curledCount = 0;
+    for (const [, pipIdx, tipIdx] of fingers) {
+      const dTip = dist(landmarks[tipIdx], wrist);
+      const dPip = dist(landmarks[pipIdx], wrist);
+      if (dTip < dPip * 1.04) curledCount++;
+    }
+    return curledCount === 4;
+  }
+
   function resetSibiPrediction(message) {
     sibiCandidate = '';
     sibiCandidateSince = 0;
+    resetThumbsUpState();
     const conf = document.getElementById('sibi-confidence');
     const bar = document.getElementById('sibi-progress-bar');
     const hint = document.getElementById('sibi-confirm-hint');
@@ -141,12 +199,55 @@
     if (cand) cand.textContent = '—';
     if (conf) conf.textContent = 'Menunggu tangan';
     if (bar) bar.style.width = '0%';
-    if (hint) hint.textContent = message || 'Tahan huruf SIBI 3 detik untuk konfirmasi';
+    if (hint) hint.textContent = message || 'Tahan huruf SIBI 3 detik · atau jempol 👍 2 detik untuk DONE';
     if (status && message) status.textContent = message;
   }
 
   function updateSibiPrediction(landmarks) {
-    if (document.getElementById('welcome-screen').hidden || !sibiModel) return;
+    const welcomeEl = document.getElementById('welcome-screen');
+    if (!welcomeEl || welcomeEl.hidden) return;
+
+    // Prioritaskan gestur Jempol (👍) untuk langsung menekan tombol DONE (bekerja meski model SIBI belum siap)
+    if (!thumbsUpCooldown && isThumbsUpGesture(landmarks)) {
+      sibiCandidate = '';
+      sibiCandidateSince = 0;
+      const now = performance.now();
+      if (!thumbsUpSince) thumbsUpSince = now;
+      const progress = Math.min(1, (now - thumbsUpSince) / thumbsUpConfirmMs);
+      const remainSec = Math.max(1, Math.ceil((1 - progress) * (thumbsUpConfirmMs / 1000)));
+
+      const cand = document.getElementById('sibi-candidate');
+      const conf = document.getElementById('sibi-confidence');
+      const bar = document.getElementById('sibi-progress-bar');
+      const hint = document.getElementById('sibi-confirm-hint');
+      const status = document.getElementById('sibi-status');
+      const btn = document.getElementById('name-done');
+
+      if (cand) cand.textContent = '👍';
+      if (conf) conf.textContent = 'GESTUR DONE';
+      if (bar) bar.style.width = `${progress * 100}%`;
+      if (status) status.textContent = 'JEMPOL TERDETEKSI · TAHAN UNTUK DONE';
+      if (hint) hint.textContent = progress >= 1
+        ? 'DONE terkonfirmasi! Melanjutkan...'
+        : `Tahan jempol 👍 untuk DONE dalam ${remainSec} detik`;
+      if (btn) {
+        btn.classList.add('is-thumbs-holding');
+        btn.style.setProperty('--thumbs-progress', progress.toFixed(3));
+      }
+
+      if (progress >= 1) {
+        thumbsUpCooldown = true;
+        resetThumbsUpState();
+        setTimeout(() => { thumbsUpCooldown = false; }, 1500);
+        notify('👍 Jempol terdeteksi! Lanjut ke kamera...');
+        if (btn) btn.click();
+      }
+      return;
+    }
+
+    if (thumbsUpSince) resetThumbsUpState();
+    if (!sibiModel) return;
+
     const prediction = classifySibi(landmarks);
     if (!prediction || prediction.confidence < sibiConfidenceThreshold) {
       resetSibiPrediction('TANGAN TERDETEKSI · POSISIKAN LEBIH JELAS');
@@ -318,21 +419,43 @@
       return;
     }
     try {
+      // Stop previous tracks cleanly before re-opening (prevents macOS USB camera lockups)
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+        cameraStream = null;
+      }
       const videoConstraints = isMobile
         ? { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }
-        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+        : isMac
+          ? { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } }
+          : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
       cameraStream = await navigator.mediaDevices.getUserMedia({
         video: videoConstraints,
         audio: false
       });
+
+      // Auto-reconnect jika kamera eksternal/USB di MacBook sempat putus sesaat
+      const vTrack = cameraStream.getVideoTracks()[0];
+      if (vTrack) {
+        vTrack.onended = () => {
+          console.warn('Camera track ended — scheduling auto-reconnect...');
+          cameraStream = null;
+          clearTimeout(cameraReconnectTimer);
+          cameraReconnectTimer = setTimeout(() => {
+            notify('Kamera terputus, menyambungkan ulang...');
+            startCamera();
+          }, 1500);
+        };
+      }
+
+      // Pakai 1 elemen <video> saja (tidak menduplikasi stream ke #tracking-camera agar AVFoundation macOS stabil)
       video.srcObject = cameraStream;
       video.play().catch(err => console.warn('Camera preview notice:', err));
       video.hidden = false;
       if (welcomeCameraPlaceholder) welcomeCameraPlaceholder.hidden = true;
       if (placeholder) placeholder.hidden = true;
-      if (!isMobile) {
-        trackingVideo.srcObject = cameraStream;
-        trackingVideo.play().catch(err => console.warn('Background tracking video notice:', err));
+      if (!isMobile && !mediaPipeStarted) {
+        mediaPipeStarted = true;
         initMediaPipeHands();
       }
     } catch (err) {
@@ -388,9 +511,10 @@
     guestGreeting.textContent = `Halo, ${guestName}`;
     updateAdminButtonVisibility();
 
-    // Seamlessly move camera preview video into Screen 2
+    // Seamlessly move camera preview video into Screen 2 & resume play (penting di macOS)
     cameraFrame.prepend(video);
     video.hidden = !cameraStream;
+    if (cameraStream) video.play().catch(() => {});
     placeholder.hidden = !!cameraStream;
 
     document.getElementById('welcome-screen').hidden = true;
@@ -1325,7 +1449,10 @@
     if (video && cameraFrame && video.parentElement !== cameraFrame) {
       cameraFrame.prepend(video);
     }
-    if (video) video.hidden = !cameraStream;
+    if (video) {
+      video.hidden = !cameraStream;
+      if (cameraStream) video.play().catch(() => {});
+    }
     if (placeholder) placeholder.hidden = !!cameraStream;
     document.getElementById('welcome-screen').hidden = true;
     document.getElementById('photobooth-app').hidden = false;
@@ -1339,6 +1466,24 @@
   // ---------------------------------------------------------------------------
   // MediaPipe Hands & Full-Page Virtual Mouse Cursor
   // ---------------------------------------------------------------------------
+
+  if (handPill) {
+    handPill.style.cursor = 'pointer';
+    handPill.title = 'Klik untuk mengaktifkan / menonaktifkan Kontrol Tangan';
+    handPill.addEventListener('click', () => {
+      handControlEnabled = !handControlEnabled;
+      handPill.innerHTML = handControlEnabled ? '<i></i> KONTROL TANGAN' : '<i></i> KONTROL TANGAN: OFF';
+      if (!handControlEnabled) {
+        isPinching = false;
+        if (handCursor) handCursor.style.display = 'none';
+        document.body.classList.remove('hand-control-active');
+        handPill.classList.remove('active', 'pinching');
+        notify('Kontrol tangan dimatikan (lebih ringan untuk MacBook).');
+      } else {
+        notify('Kontrol tangan diaktifkan.');
+      }
+    });
+  }
 
   function initMediaPipeHands() {
     if (typeof Hands === 'undefined') {
@@ -1361,24 +1506,38 @@
 
       hands.onResults(onHandResults);
 
+      // Throttle ~12.5 FPS di macOS (80ms) dan ~15 FPS di Windows (66ms) agar tidak lag / putus kamera USB
+      const minIntervalMs = isMac ? 80 : 66;
+      let lastSentAt = 0;
       let isBusy = false;
-      async function sendFrame() {
-        const source = trackingVideo && trackingVideo.readyState >= 2 && !trackingVideo.paused
-          ? trackingVideo : video;
-        if (source && source.readyState >= 2 && !source.paused && !isBusy) {
-          isBusy = true;
-          try {
-            await hands.send({ image: source });
-          } catch (err) {
-            console.error('Hands send error:', err);
-          } finally {
-            isBusy = false;
+
+      async function sendFrame(now) {
+        const resultEl = document.getElementById('result-section');
+        const shouldPause =
+          !handControlEnabled ||
+          document.hidden ||
+          captureSequenceActive ||
+          (processing && !processing.hidden) ||
+          (resultEl && !resultEl.hidden);
+
+        if (!shouldPause && !isBusy && (now - lastSentAt) >= minIntervalMs) {
+          const source = video && video.readyState >= 2 && !video.paused ? video : null;
+          if (source) {
+            isBusy = true;
+            lastSentAt = now;
+            try {
+              await hands.send({ image: source });
+            } catch (err) {
+              console.error('Hands send error:', err);
+            } finally {
+              isBusy = false;
+            }
           }
         }
         requestAnimationFrame(sendFrame);
       }
 
-      sendFrame();
+      requestAnimationFrame(sendFrame);
     } catch (e) {
       console.error('Failed to init MediaPipe Hands:', e);
     }
