@@ -1,6 +1,7 @@
 (() => {
   const video = document.getElementById('camera');
   const trackingVideo = document.getElementById('tracking-camera');
+  const cameraKeepAliveHost = document.getElementById('camera-keepalive-host');
   const welcomeCameraPlaceholder = document.getElementById('welcome-camera-placeholder');
   const cameraFrame = document.getElementById('camera-frame');
   const welcomeCameraFrame = document.getElementById('welcome-camera-frame');
@@ -54,6 +55,8 @@
   let pickerThumbsTarget = null;
   let pickerThumbsCooldown = false;
   const pickerSelectThumbsMs = 750;
+  let resultThumbsSince = 0;
+  let resultThumbsTriggered = false;
   let toastTimer = null;
 
   // Hand tracking state
@@ -61,6 +64,13 @@
   let handControlEnabled = true;
   let mediaPipeStarted = false;
   let cameraReconnectTimer = null;
+  let cameraKeepAliveInterval = null;
+  let cameraMutedSince = 0;
+  let cameraReconnecting = false;
+  const keepAliveCanvas = document.createElement('canvas');
+  keepAliveCanvas.width = 16;
+  keepAliveCanvas.height = 9;
+  const keepAliveCtx = keepAliveCanvas.getContext('2d');
   let isPinching = false;
   let pinchCooldown = false;
   let cursorX = window.innerWidth / 2;
@@ -163,6 +173,15 @@
     }
   }
 
+  function resetResultThumbsState() {
+    resultThumbsSince = 0;
+    const rBtn = document.getElementById('start-over');
+    if (rBtn) {
+      rBtn.classList.remove('is-thumbs-holding');
+      rBtn.style.setProperty('--thumbs-progress', '0');
+    }
+  }
+
   function isThumbsUpGesture(landmarks) {
     if (!landmarks || landmarks.length !== 21) return false;
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -220,7 +239,7 @@
     if (conf) conf.textContent = 'Menunggu tangan';
     if (bar) bar.style.width = '0%';
     if (hint) hint.textContent = message || 'Tahan huruf SIBI 3 detik untuk konfirmasi';
-    if (status && message) status.textContent = message;
+    if (status) status.textContent = message || (sibiModel ? 'MODEL SIBI SIAP · MENUNGGU TANGAN' : 'MENUNGGU TANGAN');
   }
 
   function updateSibiPrediction(landmarks) {
@@ -436,6 +455,54 @@
   // Camera & Video Setup
   // ---------------------------------------------------------------------------
 
+  function parkCameraInKeepAlive() {
+    if (isMobile || !video || !cameraKeepAliveHost) return;
+    if (video.parentElement !== cameraKeepAliveHost) {
+      cameraKeepAliveHost.appendChild(video);
+    }
+    video.hidden = false;
+    if (cameraStream) video.play().catch(() => {});
+  }
+
+  function startCameraKeepAliveWatchdog() {
+    if (isMobile || cameraKeepAliveInterval) return;
+    cameraKeepAliveInterval = setInterval(() => {
+      if (document.hidden) return;
+      const tracks = cameraStream ? cameraStream.getVideoTracks() : [];
+      const vTrack = tracks[0] || null;
+      if (!vTrack || vTrack.readyState === 'ended') {
+        if (!cameraReconnecting) {
+          cameraReconnecting = true;
+          startCamera().finally(() => { cameraReconnecting = false; });
+        }
+        return;
+      }
+      if (vTrack.muted) {
+        if (!cameraMutedSince) cameraMutedSince = Date.now();
+        if ((Date.now() - cameraMutedSince) > 4000 && !cameraReconnecting) {
+          cameraMutedSince = 0;
+          cameraReconnecting = true;
+          startCamera().finally(() => { cameraReconnecting = false; });
+        }
+      } else {
+        cameraMutedSince = 0;
+      }
+      if (video && video.paused && cameraStream) {
+        video.play().catch(() => {});
+      }
+      // Paksa konsumsi 1 frame kecil setiap 2 detik agar AVFoundation macOS menganggap kamera selalu aktif/merekam
+      if (video && video.readyState >= 2 && keepAliveCtx) {
+        try { keepAliveCtx.drawImage(video, 0, 0, 16, 9); } catch (_) {}
+      }
+    }, 2000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && video && cameraStream) {
+        video.play().catch(() => {});
+      }
+    });
+  }
+
   async function startCamera() {
     const statusTitle = document.getElementById('camera-status-title');
     const statusMessage = document.getElementById('camera-status-message');
@@ -466,6 +533,13 @@
       // Auto-reconnect jika kamera eksternal/USB di MacBook sempat putus sesaat
       const vTrack = cameraStream.getVideoTracks()[0];
       if (vTrack) {
+        vTrack.onmute = () => {
+          cameraMutedSince = Date.now();
+        };
+        vTrack.onunmute = () => {
+          cameraMutedSince = 0;
+          if (video) video.play().catch(() => {});
+        };
         vTrack.onended = () => {
           console.warn('Camera track ended — scheduling auto-reconnect...');
           cameraStream = null;
@@ -473,7 +547,7 @@
           cameraReconnectTimer = setTimeout(() => {
             notify('Kamera terputus, menyambungkan ulang...');
             startCamera();
-          }, 1500);
+          }, 1200);
         };
       }
 
@@ -481,6 +555,7 @@
       video.srcObject = cameraStream;
       video.play().catch(err => console.warn('Camera preview notice:', err));
       video.hidden = false;
+      startCameraKeepAliveWatchdog();
       if (welcomeCameraPlaceholder) welcomeCameraPlaceholder.hidden = true;
       if (placeholder) placeholder.hidden = true;
       if (!isMobile && !mediaPipeStarted) {
@@ -792,6 +867,9 @@
   function finishBurstToPicker() {
     if (isMobile) {
       document.body.dataset.mobileStep = 'picker';
+    } else {
+      // Pindahkan <video> ke keep-alive host (tidak display:none) agar kamera MacBook tetap aktif merekam di picker & result
+      parkCameraInKeepAlive();
     }
     document.querySelector('.booth-grid').hidden = true;
     const picker = document.getElementById('capture-picker');
@@ -1626,14 +1704,15 @@
 
       async function sendFrame(now) {
         const resultEl = document.getElementById('result-section');
+        const onResultScreen = !!(resultEl && !resultEl.hidden);
         const shouldPause =
           !handControlEnabled ||
           document.hidden ||
           captureSequenceActive ||
-          (processing && !processing.hidden) ||
-          (resultEl && !resultEl.hidden);
+          (processing && !processing.hidden);
 
-        if (!shouldPause && !isBusy && (now - lastSentAt) >= minIntervalMs) {
+        const activeInterval = onResultScreen ? Math.max(minIntervalMs, 110) : minIntervalMs;
+        if (!shouldPause && !isBusy && (now - lastSentAt) >= activeInterval) {
           const source = video && video.readyState >= 2 && !video.paused ? video : null;
           if (source) {
             isBusy = true;
@@ -1719,12 +1798,45 @@
     }
   }
 
+  function updateResultThumbsGesture(thumbsDetected) {
+    if (isMobile) return;
+    const resultEl = document.getElementById('result-section');
+    if (!resultEl || resultEl.hidden) {
+      if (resultThumbsSince) resetResultThumbsState();
+      return;
+    }
+
+    if (!thumbsDetected || resultThumbsTriggered) {
+      if (resultThumbsSince) resetResultThumbsState();
+      return;
+    }
+
+    const now = performance.now();
+    if (!resultThumbsSince) resultThumbsSince = now;
+    const progress = Math.min(1, (now - resultThumbsSince) / thumbsUpConfirmMs);
+    const rBtn = document.getElementById('start-over');
+    if (rBtn) {
+      rBtn.classList.add('is-thumbs-holding');
+      rBtn.style.setProperty('--thumbs-progress', progress.toFixed(3));
+    }
+
+    if (progress >= 1) {
+      resultThumbsTriggered = true;
+      resetResultThumbsState();
+      notify('Sesi selesai! Kembali ke halaman awal...');
+      setTimeout(() => {
+        window.location.href = window.location.origin + window.location.pathname;
+      }, 250);
+    }
+  }
+
   function onHandResults(results) {
     if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
       isPinching = false;
       committedSibiPose = '';
       resetSibiPrediction();
       resetPickerThumbsState();
+      resetResultThumbsState();
       if (handCursor) handCursor.style.display = 'none';
       if (handCursor) handCursor.classList.remove('pinching');
       document.body.classList.remove('hand-control-active');
@@ -1739,6 +1851,7 @@
     const thumbsDetected = !isMobile && isThumbsUpGesture(landmarks);
     updateSibiPrediction(landmarks);
     updatePickerThumbsGesture(thumbsDetected);
+    updateResultThumbsGesture(thumbsDetected);
 
     const thumbTip = landmarks[4];
     const indexTip = landmarks[8];
