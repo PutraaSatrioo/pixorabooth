@@ -36,6 +36,7 @@
   let currentJobId = null;
   let currentZipUrl = null;
   let currentStoryUrl = null;
+  let currentDriveUrl = '';
   let skipWaitingCurrentJob = false;
   const skippedJobIds = new Set();
 
@@ -368,15 +369,23 @@
   const doneButton = document.getElementById('name-done');
   doneButton.addEventListener('click', () => {
     const nameInput = document.getElementById('guest-name');
+    const desktopEmailInput = document.getElementById('desktop-guest-email');
     let val = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 32);
+    const emailVal = desktopEmailInput ? desktopEmailInput.value.trim().slice(0, 96) : '';
+    if (emailVal && (!emailVal.includes('@') || !emailVal.includes('.'))) {
+      notify('Format email belum valid (contoh: nama@gmail.com), atau kosongkan jika tidak pakai email.');
+      desktopEmailInput.focus();
+      return;
+    }
     if (!val) {
-      val = 'UNESA';
+      val = emailVal ? emailVal.split('@')[0].slice(0, 32) : 'UNESA';
       nameInput.value = val;
     }
     isGuestMode = false;
-    guestEmail = '';
+    guestEmail = emailVal;
     guestName = val;
     guestGreeting.textContent = `Halo, ${guestName}`;
+    updateAdminButtonVisibility();
 
     // Seamlessly move camera preview video into Screen 2
     cameraFrame.prepend(video);
@@ -552,8 +561,8 @@
     try {
       const canvas = document.getElementById('capture-canvas');
       for (let shot = 1; shot <= maxPhotos; shot++) {
-        // Timer 1 detik untuk testing
-        for (const num of ['1']) {
+        // Countdown 3-2-1 (3 detik) untuk desktop dan mobile
+        for (const num of ['3', '2', '1']) {
           countdown.textContent = num;
           countdown.hidden = false;
           await new Promise(r => setTimeout(r, 1000));
@@ -587,7 +596,7 @@
         void cameraFlash.offsetWidth;
         cameraFlash.classList.add('active');
 
-        await new Promise(r => setTimeout(r, 350));
+        await new Promise(r => setTimeout(r, 600));
         cameraFlash.classList.remove('active');
       }
 
@@ -824,6 +833,7 @@
     currentJobId = jobId;
     currentZipUrl = job.zip_url || `/results/${jobId}/studio-sela-semua-karya.zip`;
     currentStoryUrl = job.story_url || null;
+    currentDriveUrl = job.drive_url || '';
 
     const gifSrc = withCacheBust(job.gif_url);
     document.getElementById('gif-image').src = gifSrc;
@@ -879,14 +889,21 @@
     document.getElementById('result-style-name').textContent = job.style;
 
     const emailBanner = document.getElementById('result-email-banner');
+    const lateEmailBox = document.getElementById('desktop-late-email-box');
+    const lateEmailInput = document.getElementById('result-guest-email');
+    const sentTo = job.email_sent_to || guestEmail;
     if (emailBanner) {
-      const sentTo = job.email_sent_to || guestEmail;
       if (sentTo) {
         emailBanner.textContent = `✓ Link Google Drive otomatis dikirim ke ${sentTo}`;
         emailBanner.hidden = false;
       } else {
         emailBanner.hidden = true;
       }
+    }
+    if (lateEmailBox) {
+      const showLateBox = !isMobile && !sentTo;
+      lateEmailBox.hidden = !showLateBox;
+      if (showLateBox && lateEmailInput) lateEmailInput.value = '';
     }
 
     processing.hidden = true;
@@ -1113,6 +1130,46 @@
     }
   });
   document.getElementById('btn-upload-drive')?.addEventListener('click', openQrModal);
+
+  document.getElementById('btn-send-result-email')?.addEventListener('click', async () => {
+    const input = document.getElementById('result-guest-email');
+    const btn = document.getElementById('btn-send-result-email');
+    const box = document.getElementById('desktop-late-email-box');
+    const banner = document.getElementById('result-email-banner');
+    const emailVal = input ? input.value.trim() : '';
+    if (!emailVal || !emailVal.includes('@') || !emailVal.includes('.')) {
+      notify('Masukkan alamat email yang valid (contoh: nama@gmail.com).');
+      input?.focus();
+      return;
+    }
+    if (!currentJobId) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'MENGIRIM...'; }
+    try {
+      const res = await fetch(`/api/jobs/${currentJobId}/send-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: emailVal,
+          drive_url: currentDriveUrl,
+          guest_name: guestName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal mengirim email.');
+      guestEmail = emailVal;
+      if (data.drive_url) currentDriveUrl = data.drive_url;
+      if (box) box.hidden = true;
+      if (banner) {
+        banner.textContent = `✓ Link Google Drive berhasil dikirim ke ${emailVal}`;
+        banner.hidden = false;
+      }
+      notify(`Link Google Drive berhasil dikirim ke ${emailVal}!`);
+    } catch (err) {
+      notify('Gagal mengirim email: ' + err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'KIRIM EMAIL'; }
+    }
+  });
 
   if (qrCloseBtn && qrModal) {
     qrCloseBtn.addEventListener('click', () => {

@@ -1585,6 +1585,44 @@ def job_status(job_id):
     return jsonify(response)
 
 
+@app.post('/api/jobs/<job_id>/send-email')
+def send_job_email(job_id):
+    """Allow desktop users who skipped email at start to enter their email at the end."""
+    _load_runtime_config()
+    body = request.get_json(silent=True) or {}
+    email = (body.get('email') or '').strip()[:96]
+    if not email or '@' not in email or '.' not in email:
+        return jsonify(success=False, error='Masukkan alamat email yang valid (contoh: nama@gmail.com).'), 400
+
+    with JOBS_LOCK:
+        job = dict(JOBS.get(job_id) or {})
+
+    guest_name = job.get('guest_name') or (body.get('guest_name') or '').strip()[:32] or email.split('@', 1)[0]
+    drive_url = job.get('drive_url') or (body.get('drive_url') or '').strip()
+    job_path = os.path.join(JOB_DIR, job_id)
+    if not os.path.isdir(job_path):
+        job_path = None
+
+    result = gdrive_uploader.send_drive_link_email(
+        recipient_email=email,
+        guest_name=guest_name,
+        drive_url=drive_url,
+        job_id=job_id,
+        job_path=job_path,
+    )
+    if result.get('success'):
+        with JOBS_LOCK:
+            if job_id in JOBS:
+                JOBS[job_id]['guest_email'] = email
+                JOBS[job_id]['email_sent'] = True
+                JOBS[job_id]['email_sent_to'] = email
+                if result.get('drive_url'):
+                    JOBS[job_id]['drive_url'] = result['drive_url']
+                if result.get('qr_base64'):
+                    JOBS[job_id]['qr_base64'] = result['qr_base64']
+    return jsonify(result), (200 if result.get('success') else 502)
+
+
 @app.post('/api/jobs/<job_id>/upload-drive')
 def upload_drive(job_id):
     with JOBS_LOCK:

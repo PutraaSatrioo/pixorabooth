@@ -153,6 +153,55 @@ def send_smtp_email(recipient_email, guest_name, drive_url):
         return False
 
 
+def send_drive_link_email(recipient_email, guest_name, drive_url, job_id='', job_path=None):
+    """Send an existing Google Drive link to a late-entered email (SMTP -> GAS webhook fallback)."""
+    clean_email = (recipient_email or '').strip()
+    if not clean_email or '@' not in clean_email:
+        return {'success': False, 'error': 'Format email tidak valid.'}
+
+    # 1. Try direct SMTP if configured
+    if drive_url and send_smtp_email(clean_email, guest_name or 'Sobat Pixora', drive_url):
+        return {'success': True, 'email_sent': True, 'email_sent_to': clean_email, 'drive_url': drive_url}
+
+    # 2. If job files still exist on disk and GAS webhook is configured, use GAS upload/email flow
+    gas_url = os.environ.get('GAS_WEBHOOK_URL', '').strip()
+    if gas_url and job_path and os.path.isdir(job_path):
+        res = upload_job_to_drive(job_id or 'late', job_path, guest_name or 'Sobat Pixora', guest_email=clean_email)
+        if res.get('success'):
+            return {
+                'success': True,
+                'email_sent': True,
+                'email_sent_to': clean_email,
+                'drive_url': res.get('drive_url') or drive_url,
+                'qr_base64': res.get('qr_base64'),
+            }
+
+    # 3. Fallback: notify GAS webhook directly with existing drive_url + friendly email body
+    if gas_url and drive_url:
+        try:
+            import requests
+            subject, body = _build_friendly_email(guest_name or 'Sobat Pixora', drive_url)
+            resp = requests.post(
+                gas_url,
+                json={
+                    'action': 'send_email',
+                    'job_id': job_id,
+                    'guest_name': guest_name or 'Sobat Pixora',
+                    'guest_email': clean_email,
+                    'drive_url': drive_url,
+                    'email_subject': subject,
+                    'email_body': body,
+                },
+                timeout=30,
+            )
+            if resp.ok:
+                return {'success': True, 'email_sent': True, 'email_sent_to': clean_email, 'drive_url': drive_url}
+        except Exception as exc:
+            return {'success': False, 'error': f'Gagal mengirim email lewat Google Apps Script: {exc}'}
+
+    return {'success': False, 'error': 'Server email belum dikonfigurasi (isi GAS_WEBHOOK_URL atau SMTP di .env).'}
+
+
 def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_email=None):
     """Send Base64 rendered files via POST to a Google Apps Script Web App webhook."""
     import requests
