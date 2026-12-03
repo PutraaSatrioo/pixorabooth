@@ -636,8 +636,8 @@ def _build_ai_models():
 
 def _resolve_ai_model(ai_model_key=None):
     models = _build_ai_models()
-    key = (ai_model_key or 'qwen_bifrost').strip().lower()
-    return models.get(key) or models['qwen_bifrost']
+    key = (ai_model_key or 'qwen_colab').strip().lower()
+    return models.get(key) or models['qwen_colab']
 
 
 def _extract_image_bytes_from_chat_result(result, session):
@@ -847,7 +847,7 @@ def _next_image_api_endpoints(endpoint_override=None):
     return endpoints[start:] + endpoints[:start]
 
 
-def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='qwen_bifrost', steps=None):
+def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='qwen_colab', steps=None):
     """Image-to-image API call supporting 3 AI backends (Qwen Lab, Bonsai 4B, Qwen Colab) with failover."""
     _load_runtime_config()
     api_key = os.environ.get('IMAGE_API_KEY', '').strip()
@@ -1453,9 +1453,9 @@ def create_capture():
     images = request.files.getlist('photos')
     style_id = request.form.get('style')
     frame_rel_path = request.form.get('frame', '').strip() or None
-    ai_model_key = (request.form.get('ai_model') or 'qwen_bifrost').strip().lower()
+    ai_model_key = (request.form.get('ai_model') or 'qwen_colab').strip().lower()
     if ai_model_key not in ('qwen_bifrost', 'bonsai', 'qwen_colab'):
-        ai_model_key = 'qwen_bifrost'
+        ai_model_key = 'qwen_colab'
     selected_value = request.form.get('selected', '')
     raw_steps = request.form.get('steps', '').strip()
     try:

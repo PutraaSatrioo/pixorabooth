@@ -26,7 +26,7 @@
   let activeStyleName = 'Starry Night';
   let activeStyleFrameCategory = 'Eropa';
   let selectedFrameId = '';
-  let selectedAiModel = 'qwen_bifrost';
+  let selectedAiModel = 'qwen_colab';
   let selectedSteps = 4;
   let guestName = 'UNESA';
   let guestEmail = '';
@@ -50,6 +50,10 @@
   let thumbsUpSince = 0;
   let thumbsUpCooldown = false;
   const thumbsUpConfirmMs = 2000;
+  let pickerThumbsSince = 0;
+  let pickerThumbsTarget = null;
+  let pickerThumbsCooldown = false;
+  const pickerSelectThumbsMs = 750;
   let toastTimer = null;
 
   // Hand tracking state
@@ -146,6 +150,19 @@
     }
   }
 
+  function resetPickerThumbsState() {
+    pickerThumbsSince = 0;
+    if (pickerThumbsTarget) {
+      pickerThumbsTarget.classList.remove('is-thumbs-hover');
+      pickerThumbsTarget = null;
+    }
+    const cBtn = document.getElementById('confirm-selection');
+    if (cBtn) {
+      cBtn.classList.remove('is-thumbs-holding');
+      cBtn.style.setProperty('--thumbs-progress', '0');
+    }
+  }
+
   function isThumbsUpGesture(landmarks) {
     if (!landmarks || landmarks.length !== 21) return false;
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -196,19 +213,23 @@
     const hint = document.getElementById('sibi-confirm-hint');
     const status = document.getElementById('sibi-status');
     const cand = document.getElementById('sibi-candidate');
-    if (cand) cand.textContent = '—';
+    if (cand) {
+      cand.textContent = '—';
+      cand.classList.remove('is-done-word');
+    }
     if (conf) conf.textContent = 'Menunggu tangan';
     if (bar) bar.style.width = '0%';
-    if (hint) hint.textContent = message || 'Tahan huruf SIBI 3 detik · atau jempol 👍 2 detik untuk DONE';
+    if (hint) hint.textContent = message || 'Tahan huruf SIBI 3 detik untuk konfirmasi';
     if (status && message) status.textContent = message;
   }
 
   function updateSibiPrediction(landmarks) {
+    if (isMobile) return;
     const welcomeEl = document.getElementById('welcome-screen');
     const sibiGuideModalEl = document.getElementById('sibi-guide-modal');
     if (!welcomeEl || welcomeEl.hidden || (sibiGuideModalEl && !sibiGuideModalEl.hidden)) return;
 
-    // Prioritaskan gestur Jempol (👍) untuk langsung menekan tombol DONE (bekerja meski model SIBI belum siap)
+    // Prioritaskan gestur Jempol untuk langsung menekan tombol DONE (tampilkan tulisan DONE tanpa emot)
     if (!thumbsUpCooldown && isThumbsUpGesture(landmarks)) {
       sibiCandidate = '';
       sibiCandidateSince = 0;
@@ -224,13 +245,16 @@
       const status = document.getElementById('sibi-status');
       const btn = document.getElementById('name-done');
 
-      if (cand) cand.textContent = '👍';
+      if (cand) {
+        cand.textContent = 'DONE';
+        cand.classList.add('is-done-word');
+      }
       if (conf) conf.textContent = 'GESTUR DONE';
       if (bar) bar.style.width = `${progress * 100}%`;
-      if (status) status.textContent = 'JEMPOL TERDETEKSI · TAHAN UNTUK DONE';
+      if (status) status.textContent = 'DONE TERDETEKSI · TAHAN UNTUK LANJUT';
       if (hint) hint.textContent = progress >= 1
         ? 'DONE terkonfirmasi! Melanjutkan...'
-        : `Tahan jempol 👍 untuk DONE dalam ${remainSec} detik`;
+        : `Tahan untuk DONE dalam ${remainSec} detik`;
       if (btn) {
         btn.classList.add('is-thumbs-holding');
         btn.style.setProperty('--thumbs-progress', progress.toFixed(3));
@@ -240,7 +264,7 @@
         thumbsUpCooldown = true;
         resetThumbsUpState();
         setTimeout(() => { thumbsUpCooldown = false; }, 1500);
-        notify('👍 Jempol terdeteksi! Lanjut ke kamera...');
+        notify('DONE terdeteksi! Lanjut ke kamera...');
         if (btn) btn.click();
       }
       return;
@@ -267,7 +291,11 @@
       sibiCandidateSince = now;
     }
     const progress = Math.min(1, (now - sibiCandidateSince) / sibiConfirmMs);
-    document.getElementById('sibi-candidate').textContent = prediction.letter;
+    const candEl = document.getElementById('sibi-candidate');
+    if (candEl) {
+      candEl.textContent = prediction.letter;
+      candEl.classList.remove('is-done-word');
+    }
     document.getElementById('sibi-confidence').textContent = `${Math.round(prediction.confidence * 100)}% YAKIN`;
     document.getElementById('sibi-progress-bar').style.width = `${progress * 100}%`;
     document.getElementById('sibi-confirm-hint').textContent = progress >= 1
@@ -1056,6 +1084,17 @@
       if (showLateBox && lateEmailInput) lateEmailInput.value = '';
     }
 
+    // Tampilkan kartu QR Google Drive langsung di samping strip pada desktop
+    const inlineQrCard = document.getElementById('desktop-inline-qr-card');
+    if (inlineQrCard) {
+      if (!isMobile) {
+        inlineQrCard.hidden = false;
+        loadDesktopInlineQr();
+      } else {
+        inlineQrCard.hidden = true;
+      }
+    }
+
     processing.hidden = true;
     const btnIg = document.getElementById('btn-upload-ig');
     const btnDrive = document.getElementById('btn-upload-drive');
@@ -1156,6 +1195,56 @@
       notify('Gagal upload ke Instagram: ' + err.message);
     }
   }
+
+  async function loadDesktopInlineQr() {
+    const loadingEl = document.getElementById('desktop-inline-qr-loading');
+    const imgEl = document.getElementById('desktop-inline-qr-img');
+    const errEl = document.getElementById('desktop-inline-qr-error');
+    if (!imgEl) return;
+
+    if (currentQrBase64) {
+      imgEl.src = currentQrBase64;
+      imgEl.hidden = false;
+      if (loadingEl) loadingEl.hidden = true;
+      if (errEl) errEl.hidden = true;
+      return;
+    }
+
+    imgEl.hidden = true;
+    if (errEl) errEl.hidden = true;
+    if (loadingEl) loadingEl.hidden = false;
+
+    if (!currentJobId) return;
+    try {
+      const res = await fetch(`/api/jobs/${currentJobId}/upload-drive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ drive_url: currentDriveUrl || '' }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.qr_base64) {
+        currentQrBase64 = data.qr_base64;
+        if (data.drive_url) currentDriveUrl = data.drive_url;
+        imgEl.src = data.qr_base64;
+        imgEl.hidden = false;
+        if (loadingEl) loadingEl.hidden = true;
+      } else {
+        if (loadingEl) loadingEl.hidden = true;
+        if (errEl) {
+          errEl.textContent = data.message || data.error || 'QR Drive belum tersedia.';
+          errEl.hidden = false;
+        }
+      }
+    } catch (err) {
+      if (loadingEl) loadingEl.hidden = true;
+      if (errEl) {
+        errEl.textContent = 'Gagal memuat QR Drive.';
+        errEl.hidden = false;
+      }
+    }
+  }
+
+  document.getElementById('desktop-inline-qr-card')?.addEventListener('click', openQrModal);
 
   async function doDriveUpload() {
     if (currentQrBase64) {
@@ -1567,11 +1656,75 @@
     }
   }
 
+  function updatePickerThumbsGesture(thumbsDetected) {
+    if (isMobile) return;
+    const pickerEl = document.getElementById('capture-picker');
+    if (!pickerEl || pickerEl.hidden) {
+      if (pickerThumbsSince || pickerThumbsTarget) resetPickerThumbsState();
+      return;
+    }
+
+    if (!thumbsDetected || pickerThumbsCooldown) {
+      if (pickerThumbsSince || pickerThumbsTarget) resetPickerThumbsState();
+      return;
+    }
+
+    const now = performance.now();
+
+    // Jika 3 foto sudah terpilih: tahan jempol 2 detik untuk langsung konfirmasi & proses seni
+    if (selectedForFrame.size === framePhotoCount) {
+      if (pickerThumbsTarget) {
+        pickerThumbsTarget.classList.remove('is-thumbs-hover');
+        pickerThumbsTarget = null;
+      }
+      if (!pickerThumbsSince) pickerThumbsSince = now;
+      const progress = Math.min(1, (now - pickerThumbsSince) / thumbsUpConfirmMs);
+      const cBtn = document.getElementById('confirm-selection');
+      if (cBtn && !cBtn.disabled) {
+        cBtn.classList.add('is-thumbs-holding');
+        cBtn.style.setProperty('--thumbs-progress', progress.toFixed(3));
+        if (progress >= 1) {
+          pickerThumbsCooldown = true;
+          resetPickerThumbsState();
+          setTimeout(() => { pickerThumbsCooldown = false; }, 1500);
+          notify('3 foto dikonfirmasi! Memproses hasil seni...');
+          cBtn.click();
+        }
+      }
+      return;
+    }
+
+    // Jika masih memilih foto (< 3): arahkan kursor ke foto + acungkan jempol 0.75 detik untuk memilih foto tersebut
+    const hoveredEl = document.elementFromPoint(cursorX, cursorY);
+    const choiceEl = hoveredEl ? hoveredEl.closest('.capture-choice') : null;
+    if (!choiceEl) {
+      resetPickerThumbsState();
+      return;
+    }
+
+    if (pickerThumbsTarget !== choiceEl) {
+      if (pickerThumbsTarget) pickerThumbsTarget.classList.remove('is-thumbs-hover');
+      pickerThumbsTarget = choiceEl;
+      pickerThumbsTarget.classList.add('is-thumbs-hover');
+      pickerThumbsSince = now;
+    }
+
+    const selectProgress = Math.min(1, (now - pickerThumbsSince) / pickerSelectThumbsMs);
+    if (selectProgress >= 1) {
+      const targetToClick = pickerThumbsTarget;
+      pickerThumbsCooldown = true;
+      resetPickerThumbsState();
+      setTimeout(() => { pickerThumbsCooldown = false; }, 900);
+      if (targetToClick) targetToClick.click();
+    }
+  }
+
   function onHandResults(results) {
     if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
       isPinching = false;
       committedSibiPose = '';
       resetSibiPrediction();
+      resetPickerThumbsState();
       if (handCursor) handCursor.style.display = 'none';
       if (handCursor) handCursor.classList.remove('pinching');
       document.body.classList.remove('hand-control-active');
@@ -1583,7 +1736,9 @@
     document.body.classList.add('hand-control-active');
 
     const landmarks = results.multiHandLandmarks[0];
+    const thumbsDetected = !isMobile && isThumbsUpGesture(landmarks);
     updateSibiPrediction(landmarks);
+    updatePickerThumbsGesture(thumbsDetected);
 
     const thumbTip = landmarks[4];
     const indexTip = landmarks[8];
@@ -1608,7 +1763,7 @@
     const handZoneStart = 0.05;
     const handZoneRange = 0.90;
 
-    if (!pinchDetected) {
+    if (!pinchDetected && !thumbsDetected) {
       const normX = clamp01((thumbTip.x - handZoneStart) / handZoneRange);
       const normY = clamp01((thumbTip.y - handZoneStart) / handZoneRange);
 

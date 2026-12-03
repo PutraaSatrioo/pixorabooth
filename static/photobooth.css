@@ -3595,12 +3595,111 @@ body.is-mobile .ai-selector-bar {
 
 .welcome-sidebar .sibi-card {
   flex: 0 0 auto;
+  padding: 16px 20px;
+}
+
+.welcome-sidebar .sibi-card-header {
+  margin-bottom: 12px;
+}
+
+.welcome-sidebar .sibi-card .card-label {
+  font-size: 13px;
+}
+
+.welcome-sidebar .sibi-status-text {
+  font-size: 12px;
+}
+
+.welcome-sidebar .sibi-letter-display {
+  min-width: 112px;
+  min-height: 92px;
   padding: 10px 14px;
 }
 
-.welcome-sidebar .sibi-help-card {
+.welcome-sidebar .sibi-letter-display strong {
+  font-size: 46px;
+  line-height: 1.05;
+}
+
+.welcome-sidebar .sibi-letter-display strong.is-done-word {
+  font-size: 26px;
+  letter-spacing: 0.08em;
+}
+
+.welcome-sidebar .sibi-metric-val,
+.welcome-sidebar .sibi-metric-label {
+  font-size: 13px;
+}
+
+.welcome-sidebar .sibi-progress-track {
+  height: 12px;
+}
+
+.welcome-sidebar .sibi-timer-hint {
+  font-size: 13px;
+}
+
+.sibi-guide-card-btn {
   flex: 0 0 auto;
-  padding: 10px 14px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: #152d20;
+  color: #f6f2e9;
+  border: 1.5px solid #152d20;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sibi-guide-card-btn:hover {
+  background: #234935;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(21, 45, 32, 0.22);
+}
+
+.sibi-guide-card-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffd000;
+  color: #152d20;
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sibi-guide-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+}
+
+.sibi-guide-card-text strong {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f6f2e9;
+}
+
+.sibi-guide-card-text small {
+  font-size: 12px;
+  color: rgba(246, 242, 233, 0.78);
+}
+
+.sibi-guide-card-arrow {
+  font-size: 20px;
+  color: #ffd000;
+  flex-shrink: 0;
 }
 
 .welcome-sidebar .welcome-keyboard-row {
@@ -3778,8 +3877,8 @@ body.is-mobile .ai-selector-bar {
 }
 
 .sibi-guide-dialog {
-  width: min(860px, 95vw);
-  max-height: 92vh;
+  width: min(1040px, 96vw);
+  max-height: 94vh;
   background: #f6f2e9;
   color: #152d20;
   border: 2px solid #152d20;
@@ -3835,9 +3934,9 @@ body.is-mobile .ai-selector-bar {
 
 .sibi-guide-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: 20px;
-  padding: 20px 22px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.75fr);
+  gap: 22px;
+  padding: 20px 24px;
   overflow-y: auto;
   align-items: center;
 }
@@ -3846,21 +3945,69 @@ body.is-mobile .ai-selector-bar {
   background: #ffffff;
   border: 1.5px solid rgba(21, 45, 32, 0.18);
   border-radius: 12px;
-  padding: 10px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: 70vh;
+  max-height: 78vh;
 }
 
 .sibi-guide-chart {
   display: block;
   max-width: 100%;
-  max-height: 66vh;
+  max-height: 74vh;
   width: auto;
   height: auto;
   object-fit: contain;
   border-radius: 6px;
+}
+
+.capture-choice.is-thumbs-hover {
+  outline: 4px solid #ffd000;
+  outline-offset: 2px;
+  transform: scale(1.03);
+  transition: transform 0.14s ease, outline 0.14s ease;
+}
+
+/* Desktop inline QR card beside photo strip */
+.desktop-inline-qr-card {
+  cursor: pointer;
+}
+
+.qr-inline-preview {
+  background: #ffffff !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.qr-inline-preview img {
+  width: 100%;
+  height: 100%;
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.qr-inline-loading,
+.qr-inline-error {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #152d20;
+  text-align: center;
+  padding: 12px;
+}
+
+.qr-inline-error {
+  color: #b42318;
+}
+
+@media (max-width: 900px) {
+  .desktop-inline-qr-card {
+    display: none !important;
+  }
 }
 
 .sibi-guide-steps {

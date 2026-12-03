@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='55') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='57') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -75,20 +75,15 @@
             </div>
           </div>
 
-          <!-- Card 2: ? Bantuan: cara pakai bahasa SIBI -->
-          <div class="sidebar-card sibi-help-card">
-            <div class="sibi-help-header">
-              <div class="card-label">? BANTUAN: CARA PAKAI BAHASA SIBI</div>
-              <button class="sibi-guide-btn" id="btn-sibi-guide" type="button">
-                <span>? PANDUAN SIBI</span>
-              </button>
-            </div>
-            <ul class="sibi-help-list">
-              <li>Posisikan satu tangan di depan kamera dengan jelas.</li>
-              <li>Tahan pose huruf SIBI selama 3 detik hingga terisi otomatis.</li>
-              <li>Acungkan <strong>jempol 👍</strong> selama 2 detik di depan kamera untuk langsung <strong>DONE</strong>.</li>
-            </ul>
-          </div>
+          <!-- Card 2: Tombol Panduan SIBI (menggantikan kolom cara pakai bahasa SIBI) -->
+          <button class="sidebar-card sibi-guide-card-btn" id="btn-sibi-guide" type="button">
+            <span class="sibi-guide-card-icon" aria-hidden="true">?</span>
+            <span class="sibi-guide-card-text">
+              <strong>PANDUAN CARA PAKAI BAHASA SIBI (A&ndash;Z)</strong>
+              <small>Klik untuk melihat gambar abjad SIBI &amp; panduan gestur kamera</small>
+            </span>
+            <span class="sibi-guide-card-arrow" aria-hidden="true">&rarr;</span>
+          </button>
 
           <!-- Card 3: Virtual Keyboard di sisi kanan -->
           <div class="welcome-keyboard-row">
@@ -116,11 +111,7 @@
       <!-- Bottom: Big DONE Button -->
       <div class="welcome-bottom-row">
         <button class="done-bar-button" id="name-done" type="button">
-          <span class="done-thumbs-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
-          </span>
-          <span class="done-label">DONE</span>
-          <span class="done-gesture-hint">JEMPOL 👍 2 DETIK</span>
+          <span>DONE</span>
           <span class="btn-arrow">&rarr;</span>
         </button>
       </div>
@@ -238,9 +229,9 @@
           <div class="ai-selector-bar" id="ai-selector-bar" role="group" aria-label="Pilih AI render">
             <span class="step-selector-label">AI RENDER</span>
             <div class="ai-selector-btns">
-              <button class="ai-pill active" type="button" data-ai="qwen_bifrost" aria-pressed="true">Qwen 2.1</button>
+              <button class="ai-pill" type="button" data-ai="qwen_bifrost" aria-pressed="false">Qwen 2.1</button>
               <button class="ai-pill" type="button" data-ai="bonsai" aria-pressed="false">Bonsai 4B</button>
-              <button class="ai-pill" type="button" data-ai="qwen_colab" aria-pressed="false">Colab</button>
+              <button class="ai-pill active" type="button" data-ai="qwen_colab" aria-pressed="true">Colab</button>
             </div>
           </div>
 
@@ -355,6 +346,16 @@
             </div>
             <p class="deliverable-label">FRAME &middot; BACKGROUND TEMA</p>
             <a id="frame-nobg-download-btn" class="deliverable-download-btn" href="#" download="pixora-frame-tema.jpg" hidden>UNDUH FRAME TEMA</a>
+          </article>
+          <article class="deliverable-card desktop-inline-qr-card" id="desktop-inline-qr-card" hidden>
+            <div class="deliverable-media qr-inline-preview">
+              <div class="qr-inline-loading" id="desktop-inline-qr-loading">
+                <span>Menyiapkan QR Drive...</span>
+              </div>
+              <img id="desktop-inline-qr-img" alt="QR Code Google Drive" hidden>
+              <p class="qr-inline-error" id="desktop-inline-qr-error" hidden></p>
+            </div>
+            <p class="deliverable-label">SCAN QR &middot; GOOGLE DRIVE</p>
           </article>
         </div>
 
@@ -590,7 +591,7 @@
             <li>Hadapkan satu tangan dengan jelas ke arah kamera.</li>
             <li>Bentuk huruf sesuai gambar abjad SIBI di samping, lalu <strong>tahan 3 detik</strong> hingga huruf otomatis terketik di kolom nama.</li>
             <li>Untuk huruf bergerak (<strong>J</strong>, <strong>Z</strong>), spasi, atau hapus, gunakan keyboard di layar.</li>
-            <li>Setelah selesai, acungkan <strong>jempol 👍 selama 2 detik</strong> ke kamera atau klik tombol <strong>DONE</strong>.</li>
+            <li>Setelah selesai, acungkan <strong>jempol selama 2 detik</strong> ke kamera atau klik tombol <strong>DONE</strong>.</li>
           </ol>
           <button class="sibi-guide-ok-btn" id="sibi-guide-close-btn" type="button">MENGERTI &amp; TUTUP</button>
         </div>
@@ -610,6 +611,6 @@
     };
     window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='48') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='51') }}"></script>
 </body>
 </html>
