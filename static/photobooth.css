@@ -4109,6 +4109,60 @@ body.is-mobile .ai-selector-bar {
   box-shadow: 0 0 0 3px #ffd000, 0 8px 22px rgba(255, 208, 0, 0.35);
 }
 
+/* Admin AI Default & Visibility Controls */
+.admin-ai-config-box {
+  background: rgba(21, 45, 32, 0.06);
+  border: 1.5px solid rgba(21, 45, 32, 0.16);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(21, 45, 32, 0.2);
+  background: #ffffff;
+  color: #152d20;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.admin-checkbox-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(21, 45, 32, 0.22);
+  background: #ffffff;
+  color: #152d20;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.admin-checkbox-pill input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #152d20;
+  cursor: pointer;
+  margin: 0;
+}
+
 .sibi-guide-steps {
   display: flex;
   flex-direction: column;

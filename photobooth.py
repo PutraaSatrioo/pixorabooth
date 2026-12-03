@@ -634,10 +634,25 @@ def _build_ai_models():
     }
 
 
+_VALID_AI_MODELS = ('qwen_bifrost', 'bonsai', 'qwen_colab')
+
+
+def _get_ai_visibility_config():
+    raw_enabled = os.environ.get('ENABLED_AI_MODELS', 'qwen_bifrost,bonsai,qwen_colab').strip()
+    enabled = [k.strip().lower() for k in raw_enabled.split(',') if k.strip().lower() in _VALID_AI_MODELS]
+    if not enabled:
+        enabled = list(_VALID_AI_MODELS)
+    default_model = os.environ.get('DEFAULT_AI_MODEL', 'qwen_colab').strip().lower()
+    if default_model not in _VALID_AI_MODELS:
+        default_model = enabled[0]
+    return default_model, enabled
+
+
 def _resolve_ai_model(ai_model_key=None):
     models = _build_ai_models()
-    key = (ai_model_key or 'qwen_colab').strip().lower()
-    return models.get(key) or models['qwen_colab']
+    default_model, _ = _get_ai_visibility_config()
+    key = (ai_model_key or default_model).strip().lower()
+    return models.get(key) or models[default_model]
 
 
 def _extract_image_bytes_from_chat_result(result, session):
@@ -673,6 +688,8 @@ _RUNTIME_CFG_CACHE = {}
 _RUNTIME_CFG_FETCHED_AT = 0.0
 _RUNTIME_CFG_FILE = '/tmp/pixora_runtime_config.json' if os.environ.get('VERCEL') else os.path.join(ROOT, '.runtime_config.json')
 _ADMIN_ALLOWED_KEYS = (
+    'DEFAULT_AI_MODEL',
+    'ENABLED_AI_MODELS',
     'BIFROST_API_URL',
     'IMAGE_API_KEY',
     'QWEN_BIFROST_MODEL',
@@ -1273,6 +1290,7 @@ def index():
         or os.environ.get('SUPABASE_ANON_KEY')
         or ''
     ).strip()
+    default_ai_model, enabled_ai_models = _get_ai_visibility_config()
     return render_template(
         'photobooth.html',
         styles=STYLES,
@@ -1280,6 +1298,8 @@ def index():
         supabase_url=auth_sb_url,
         supabase_anon_key=auth_sb_key,
         admin_emails=_allowed_admin_emails(),
+        default_ai_model=default_ai_model,
+        enabled_ai_models=enabled_ai_models,
     )
 
 
@@ -1299,7 +1319,10 @@ def admin_get_config():
         return jsonify(ok=False, error='Akses khusus admin.'), 403
     _load_runtime_config(force=True)
     sb_url, _ = _supabase_rest_headers()
+    default_ai_model, enabled_ai_models = _get_ai_visibility_config()
     return jsonify({
+        'DEFAULT_AI_MODEL': default_ai_model,
+        'ENABLED_AI_MODELS': ','.join(enabled_ai_models),
         'BIFROST_API_URL': os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip(),
         'IMAGE_API_KEY': os.environ.get('IMAGE_API_KEY', '').strip(),
         'QWEN_BIFROST_MODEL': os.environ.get('QWEN_BIFROST_MODEL', 'vllm/Qwen/Qwen-Image-2.1').strip(),
@@ -1453,9 +1476,10 @@ def create_capture():
     images = request.files.getlist('photos')
     style_id = request.form.get('style')
     frame_rel_path = request.form.get('frame', '').strip() or None
-    ai_model_key = (request.form.get('ai_model') or 'qwen_colab').strip().lower()
-    if ai_model_key not in ('qwen_bifrost', 'bonsai', 'qwen_colab'):
-        ai_model_key = 'qwen_colab'
+    default_ai_model, _ = _get_ai_visibility_config()
+    ai_model_key = (request.form.get('ai_model') or default_ai_model).strip().lower()
+    if ai_model_key not in _VALID_AI_MODELS:
+        ai_model_key = default_ai_model
     selected_value = request.form.get('selected', '')
     raw_steps = request.form.get('steps', '').strip()
     try:

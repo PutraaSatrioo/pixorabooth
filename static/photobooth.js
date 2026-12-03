@@ -490,11 +490,11 @@
       if (video && video.paused && cameraStream) {
         video.play().catch(() => {});
       }
-      // Paksa konsumsi 1 frame kecil setiap 2 detik agar AVFoundation macOS menganggap kamera selalu aktif/merekam
+      // Paksa konsumsi 1 frame kecil setiap 1 detik agar AVFoundation/UVC macOS selalu menarik gambar dari kamera & tidak pernah diskonek
       if (video && video.readyState >= 2 && keepAliveCtx) {
         try { keepAliveCtx.drawImage(video, 0, 0, 16, 9); } catch (_) {}
       }
-    }, 2000);
+    }, 1000);
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && video && cameraStream) {
@@ -668,8 +668,35 @@
   // Screen 2: Style Selection & Immediate 5-Photo Burst Capture
   // ---------------------------------------------------------------------------
 
+  function applyAiConfig(defaultModel, enabledModels) {
+    const valid = ['qwen_bifrost', 'bonsai', 'qwen_colab'];
+    let enabled = Array.isArray(enabledModels)
+      ? enabledModels.map(m => String(m || '').trim().toLowerCase()).filter(m => valid.includes(m))
+      : valid.slice();
+    if (!enabled.length) enabled = valid.slice();
+
+    let def = String(defaultModel || 'qwen_colab').trim().toLowerCase();
+    if (!valid.includes(def)) def = enabled[0];
+
+    // Desktop selalu pakai default AI dari admin; mobile pakai default AI (atau AI aktif pertama jika default disembunyikan)
+    selectedAiModel = (!isMobile || enabled.includes(def)) ? def : enabled[0];
+
+    const pills = document.querySelectorAll('.ai-pill');
+    pills.forEach(p => {
+      const ai = (p.dataset.ai || '').trim().toLowerCase();
+      const isVisible = enabled.includes(ai);
+      p.hidden = !isVisible;
+      const isActive = ai === selectedAiModel;
+      p.classList.toggle('active', isActive);
+      p.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+  }
+
   function setupAiSelector() {
     const pills = document.querySelectorAll('.ai-pill');
+    const cfg = window.PIXORA_AI_CONFIG || {};
+    applyAiConfig(cfg.defaultModel || selectedAiModel, cfg.enabledModels);
+
     pills.forEach(pill => {
       pill.addEventListener('click', () => {
         if (captureSequenceActive) return;
@@ -1798,6 +1825,64 @@
     }
   }
 
+  function resetToWelcomeScreenWithoutReload() {
+    capturedPhotos.forEach(p => URL.revokeObjectURL(p.url));
+    capturedPhotos = [];
+    selectedForFrame.clear();
+    shotCounter.textContent = `0 / ${maxPhotos}`;
+
+    currentJobId = null;
+    currentZipUrl = null;
+    currentStoryUrl = null;
+    currentDriveUrl = '';
+    currentQrBase64 = null;
+    skipWaitingCurrentJob = false;
+
+    guestName = 'UNESA';
+    guestEmail = '';
+    isDefaultName = true;
+    const nameInput = document.getElementById('guest-name');
+    const desktopEmailInput = document.getElementById('desktop-guest-email');
+    const lateEmailInput = document.getElementById('result-guest-email');
+    if (nameInput) nameInput.value = 'UNESA';
+    if (desktopEmailInput) desktopEmailInput.value = '';
+    if (lateEmailInput) lateEmailInput.value = '';
+    if (guestGreeting) guestGreeting.textContent = 'Halo, Sobat Seni';
+
+    document.getElementById('result-section').hidden = true;
+    document.getElementById('capture-picker').hidden = true;
+    if (qrModal) qrModal.hidden = true;
+    document.querySelector('.booth-grid').hidden = false;
+
+    document.querySelectorAll('.style-card').forEach(c => {
+      c.classList.remove('selected', 'style-popping');
+      c.setAttribute('aria-pressed', 'false');
+    });
+
+    // Pindahkan <video> kembali ke layar awal TANPA mematikan/restart cameraStream agar kamera MacBook tidak pernah diskonek
+    if (video && welcomeCameraFrame && video.parentElement !== welcomeCameraFrame) {
+      welcomeCameraFrame.prepend(video);
+    }
+    if (video) {
+      video.hidden = !cameraStream;
+      if (cameraStream) video.play().catch(() => {});
+    }
+    if (welcomeCameraPlaceholder) welcomeCameraPlaceholder.hidden = !!cameraStream;
+
+    document.getElementById('photobooth-app').hidden = true;
+    document.getElementById('welcome-screen').hidden = false;
+    resetSibiPrediction();
+    resetPickerThumbsState();
+    resetResultThumbsState();
+
+    // Beri jeda cooldown 1.5 detik sebelum gestur jempol di layar awal aktif lagi
+    thumbsUpCooldown = true;
+    setTimeout(() => {
+      thumbsUpCooldown = false;
+      resultThumbsTriggered = false;
+    }, 1500);
+  }
+
   function updateResultThumbsGesture(thumbsDetected) {
     if (isMobile) return;
     const resultEl = document.getElementById('result-section');
@@ -1824,9 +1909,7 @@
       resultThumbsTriggered = true;
       resetResultThumbsState();
       notify('Sesi selesai! Kembali ke halaman awal...');
-      setTimeout(() => {
-        window.location.href = window.location.origin + window.location.pathname;
-      }, 250);
+      resetToWelcomeScreenWithoutReload();
     }
   }
 
@@ -2078,6 +2161,10 @@
     const modal = document.getElementById('admin-modal');
     const closeBtn = document.getElementById('admin-close-btn');
     const form = document.getElementById('admin-config-form');
+    const defaultAiSelect = document.getElementById('admin-default-ai');
+    const enableColabCb = document.getElementById('admin-enable-qwen-colab');
+    const enableQwenLabCb = document.getElementById('admin-enable-qwen-bifrost');
+    const enableBonsaiCb = document.getElementById('admin-enable-bonsai');
     const bifrostInput = document.getElementById('admin-bifrost-url');
     const apiKeyInput = document.getElementById('admin-api-key');
     const qwenModelInput = document.getElementById('admin-qwen-model');
@@ -2112,6 +2199,14 @@
         });
         const cfg = await res.json();
         if (!res.ok) throw new Error(cfg.error || 'Akses ditolak.');
+        if (defaultAiSelect) defaultAiSelect.value = cfg.DEFAULT_AI_MODEL || 'qwen_colab';
+        const enabledList = String(cfg.ENABLED_AI_MODELS || 'qwen_bifrost,bonsai,qwen_colab')
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean);
+        if (enableColabCb) enableColabCb.checked = enabledList.includes('qwen_colab');
+        if (enableQwenLabCb) enableQwenLabCb.checked = enabledList.includes('qwen_bifrost');
+        if (enableBonsaiCb) enableBonsaiCb.checked = enabledList.includes('bonsai');
         if (bifrostInput) bifrostInput.value = cfg.BIFROST_API_URL || '';
         if (apiKeyInput) apiKeyInput.value = cfg.IMAGE_API_KEY || '';
         if (qwenModelInput) qwenModelInput.value = cfg.QWEN_BIFROST_MODEL || '';
@@ -2223,12 +2318,24 @@
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const chosenEnabled = [];
+      if (enableQwenLabCb?.checked) chosenEnabled.push('qwen_bifrost');
+      if (enableBonsaiCb?.checked) chosenEnabled.push('bonsai');
+      if (enableColabCb?.checked) chosenEnabled.push('qwen_colab');
+      if (!chosenEnabled.length) {
+        notify('Minimal 1 model AI harus ditampilkan.');
+        return;
+      }
+      const chosenDefault = defaultAiSelect?.value || chosenEnabled[0];
+
       if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'MENYIMPAN...'; }
       try {
         const res = await fetch('/api/admin/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
+            DEFAULT_AI_MODEL: chosenDefault,
+            ENABLED_AI_MODELS: chosenEnabled.join(','),
             BIFROST_API_URL: bifrostInput?.value.trim() || '',
             IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
             QWEN_BIFROST_MODEL: qwenModelInput?.value.trim() || '',
@@ -2249,6 +2356,7 @@
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan.');
+        applyAiConfig(chosenDefault, chosenEnabled);
         const targets = [];
         if (data.saved_env) targets.push('.env');
         if (data.saved_supabase) targets.push('Supabase');
