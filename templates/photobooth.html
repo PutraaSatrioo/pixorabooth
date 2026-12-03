@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='54') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='55') }}">
 </head>
 <body>
   <!-- Persistent background video element for MediaPipe Hand Tracking -->
@@ -77,7 +77,12 @@
 
           <!-- Card 2: ? Bantuan: cara pakai bahasa SIBI -->
           <div class="sidebar-card sibi-help-card">
-            <div class="card-label">? BANTUAN: CARA PAKAI BAHASA SIBI</div>
+            <div class="sibi-help-header">
+              <div class="card-label">? BANTUAN: CARA PAKAI BAHASA SIBI</div>
+              <button class="sibi-guide-btn" id="btn-sibi-guide" type="button">
+                <span>? PANDUAN SIBI</span>
+              </button>
+            </div>
             <ul class="sibi-help-list">
               <li>Posisikan satu tangan di depan kamera dengan jelas.</li>
               <li>Tahan pose huruf SIBI selama 3 detik hingga terisi otomatis.</li>
@@ -565,6 +570,34 @@
     </div>
   </div>
 
+  <!-- Modal Panduan Abjad SIBI (A-Z) -->
+  <div class="sibi-guide-modal" id="sibi-guide-modal" role="dialog" aria-modal="true" aria-labelledby="sibi-guide-title" hidden>
+    <div class="sibi-guide-dialog">
+      <div class="sibi-guide-head">
+        <div>
+          <p class="sibi-guide-eyebrow">PANDUAN BAHASA ISYARAT</p>
+          <h3 id="sibi-guide-title">Cara Menggunakan Abjad SIBI (A&ndash;Z)</h3>
+        </div>
+        <button class="sibi-guide-close" id="sibi-guide-close" type="button" aria-label="Tutup panduan">&times;</button>
+      </div>
+      <div class="sibi-guide-body">
+        <div class="sibi-guide-chart-wrap">
+          <img src="{{ url_for('static', filename='sibi-guide.png') }}" alt="Tabel Abjad SIBI A sampai Z" class="sibi-guide-chart">
+        </div>
+        <div class="sibi-guide-steps">
+          <h4>Langkah Cepat:</h4>
+          <ol>
+            <li>Hadapkan satu tangan dengan jelas ke arah kamera.</li>
+            <li>Bentuk huruf sesuai gambar abjad SIBI di samping, lalu <strong>tahan 3 detik</strong> hingga huruf otomatis terketik di kolom nama.</li>
+            <li>Untuk huruf bergerak (<strong>J</strong>, <strong>Z</strong>), spasi, atau hapus, gunakan keyboard di layar.</li>
+            <li>Setelah selesai, acungkan <strong>jempol 👍 selama 2 detik</strong> ke kamera atau klik tombol <strong>DONE</strong>.</li>
+          </ol>
+          <button class="sibi-guide-ok-btn" id="sibi-guide-close-btn" type="button">MENGERTI &amp; TUTUP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast" id="toast" role="status"></div>
 
@@ -577,6 +610,6 @@
     };
     window.PIXORA_ADMIN_EMAILS = {{ admin_emails | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='47') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='48') }}"></script>
 </body>
 </html>

@@ -3720,3 +3720,195 @@ body.is-mobile .ai-selector-bar {
 .done-bar-button .btn-arrow {
   font-size: 26px;
 }
+
+/* ========================================================================= */
+/* SIBI HELP BUTTON & GUIDE MODAL                                            */
+/* ========================================================================= */
+
+.sibi-help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.sibi-help-header .card-label {
+  margin-bottom: 0;
+}
+
+.sibi-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--forest-deep, #152d20);
+  background: var(--forest-deep, #152d20);
+  color: #f6f2e9;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sibi-guide-btn:hover {
+  background: #234935;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(21, 45, 32, 0.22);
+}
+
+.sibi-guide-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(15, 31, 22, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.sibi-guide-modal[hidden] {
+  display: none !important;
+}
+
+.sibi-guide-dialog {
+  width: min(860px, 95vw);
+  max-height: 92vh;
+  background: #f6f2e9;
+  color: #152d20;
+  border: 2px solid #152d20;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sibi-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  background: #152d20;
+  color: #f6f2e9;
+}
+
+.sibi-guide-eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #ffd000;
+}
+
+.sibi-guide-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sibi-guide-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(246, 242, 233, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f6f2e9;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sibi-guide-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.sibi-guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 20px;
+  padding: 20px 22px;
+  overflow-y: auto;
+  align-items: center;
+}
+
+.sibi-guide-chart-wrap {
+  background: #ffffff;
+  border: 1.5px solid rgba(21, 45, 32, 0.18);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 70vh;
+}
+
+.sibi-guide-chart {
+  display: block;
+  max-width: 100%;
+  max-height: 66vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.sibi-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sibi-guide-steps h4 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #152d20;
+}
+
+.sibi-guide-steps ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #243e2f;
+}
+
+.sibi-guide-ok-btn {
+  margin-top: 8px;
+  padding: 14px 20px;
+  border-radius: 999px;
+  border: none;
+  background: #152d20;
+  color: #f6f2e9;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.sibi-guide-ok-btn:hover {
+  background: #234935;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 720px) {
+  .sibi-guide-body {
+    grid-template-columns: 1fr;
+  }
+}

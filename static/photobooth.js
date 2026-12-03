@@ -205,7 +205,8 @@
 
   function updateSibiPrediction(landmarks) {
     const welcomeEl = document.getElementById('welcome-screen');
-    if (!welcomeEl || welcomeEl.hidden) return;
+    const sibiGuideModalEl = document.getElementById('sibi-guide-modal');
+    if (!welcomeEl || welcomeEl.hidden || (sibiGuideModalEl && !sibiGuideModalEl.hidden)) return;
 
     // Prioritaskan gestur Jempol (👍) untuk langsung menekan tombol DONE (bekerja meski model SIBI belum siap)
     if (!thumbsUpCooldown && isThumbsUpGesture(landmarks)) {
@@ -485,6 +486,29 @@
 
   document.getElementById('camera-retry')?.addEventListener('click', startCamera);
   placeholder?.addEventListener('click', () => { if (!cameraStream) startCamera(); });
+
+  // Modal Panduan SIBI (A-Z) di layar awal
+  const sibiGuideModal = document.getElementById('sibi-guide-modal');
+  const openSibiGuide = () => {
+    if (!sibiGuideModal) return;
+    resetSibiPrediction();
+    sibiGuideModal.hidden = false;
+  };
+  const closeSibiGuide = () => {
+    if (!sibiGuideModal) return;
+    sibiGuideModal.hidden = true;
+  };
+  document.getElementById('btn-sibi-guide')?.addEventListener('click', openSibiGuide);
+  document.getElementById('sibi-guide-close')?.addEventListener('click', closeSibiGuide);
+  document.getElementById('sibi-guide-close-btn')?.addEventListener('click', closeSibiGuide);
+  sibiGuideModal?.addEventListener('click', (e) => {
+    if (e.target === sibiGuideModal) closeSibiGuide();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sibiGuideModal && !sibiGuideModal.hidden) {
+      closeSibiGuide();
+    }
+  });
 
   // ---------------------------------------------------------------------------
   // Screen 1: "DONE" -> Move to Screen 2
