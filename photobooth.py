@@ -1625,9 +1625,18 @@ def send_job_email(job_id):
 
 @app.post('/api/jobs/<job_id>/upload-drive')
 def upload_drive(job_id):
+    body = request.get_json(silent=True) or {}
+    fallback_drive_url = (body.get('drive_url') or '').strip()
     with JOBS_LOCK:
         job = JOBS.get(job_id)
         if job is None:
+            if fallback_drive_url:
+                return jsonify({
+                    'success': True,
+                    'needs_setup': False,
+                    'drive_url': fallback_drive_url,
+                    'qr_base64': gdrive_uploader.generate_qr_base64(fallback_drive_url),
+                })
             return jsonify(error='Sesi photobooth tidak ditemukan.'), 404
         if job.get('status') != 'done':
             return jsonify(error='Hasil foto belum siap diunggah.'), 409

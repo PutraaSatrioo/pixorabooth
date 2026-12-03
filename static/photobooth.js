@@ -37,6 +37,7 @@
   let currentZipUrl = null;
   let currentStoryUrl = null;
   let currentDriveUrl = '';
+  let currentQrBase64 = null;
   let skipWaitingCurrentJob = false;
   const skippedJobIds = new Set();
 
@@ -834,6 +835,7 @@
     currentZipUrl = job.zip_url || `/results/${jobId}/studio-sela-semua-karya.zip`;
     currentStoryUrl = job.story_url || null;
     currentDriveUrl = job.drive_url || '';
+    currentQrBase64 = job.qr_base64 || null;
 
     const gifSrc = withCacheBust(job.gif_url);
     document.getElementById('gif-image').src = gifSrc;
@@ -1008,11 +1010,21 @@
   }
 
   async function doDriveUpload() {
+    if (currentQrBase64) {
+      showDriveQr(currentQrBase64);
+      return;
+    }
     showDriveLoading();
     try {
-      const res = await fetch(`/api/jobs/${currentJobId}/upload-drive`, { method: 'POST' });
+      const res = await fetch(`/api/jobs/${currentJobId}/upload-drive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ drive_url: currentDriveUrl || '' }),
+      });
       const data = await res.json();
       if (res.ok && data.success && data.qr_base64) {
+        currentQrBase64 = data.qr_base64;
+        if (data.drive_url) currentDriveUrl = data.drive_url;
         showDriveQr(data.qr_base64);
       } else {
         showDriveError(data.message || data.error || 'Gagal upload ke Drive.', !!data.needs_setup);
@@ -1117,9 +1129,13 @@
   }
 
   function openQrModal() {
-    if (!currentJobId) return;
+    if (!currentJobId && !currentQrBase64) return;
     if (qrModal) qrModal.hidden = false;
-    doDriveUpload();
+    if (currentQrBase64) {
+      showDriveQr(currentQrBase64);
+    } else {
+      doDriveUpload();
+    }
   }
 
   document.getElementById('btn-upload-ig')?.addEventListener('click', () => {
