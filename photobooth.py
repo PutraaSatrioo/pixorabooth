@@ -642,7 +642,7 @@ def _get_ai_visibility_config():
     enabled = [k.strip().lower() for k in raw_enabled.split(',') if k.strip().lower() in _VALID_AI_MODELS]
     if not enabled:
         enabled = list(_VALID_AI_MODELS)
-    default_model = os.environ.get('DEFAULT_AI_MODEL', 'qwen_colab').strip().lower()
+    default_model = os.environ.get('DEFAULT_AI_MODEL', 'qwen_bifrost').strip().lower()
     if default_model not in _VALID_AI_MODELS:
         default_model = enabled[0]
     return default_model, enabled
@@ -864,7 +864,7 @@ def _next_image_api_endpoints(endpoint_override=None):
     return endpoints[start:] + endpoints[:start]
 
 
-def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='qwen_colab', steps=None):
+def _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key='qwen_bifrost', steps=None):
     """Image-to-image API call supporting 3 AI backends (Qwen Lab, Bonsai 4B, Qwen Colab) with failover."""
     _load_runtime_config()
     api_key = os.environ.get('IMAGE_API_KEY', '').strip()

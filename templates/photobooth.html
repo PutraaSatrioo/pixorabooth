@@ -230,9 +230,9 @@
           <div class="ai-selector-bar" id="ai-selector-bar" role="group" aria-label="Pilih AI render">
             <span class="step-selector-label">AI RENDER</span>
             <div class="ai-selector-btns">
-              <button class="ai-pill" type="button" data-ai="qwen_bifrost" aria-pressed="false">Qwen 2.1</button>
+              <button class="ai-pill active" type="button" data-ai="qwen_bifrost" aria-pressed="true">Qwen 2.1</button>
               <button class="ai-pill" type="button" data-ai="bonsai" aria-pressed="false">Bonsai 4B</button>
-              <button class="ai-pill active" type="button" data-ai="qwen_colab" aria-pressed="true">Colab</button>
+              <button class="ai-pill" type="button" data-ai="qwen_colab" aria-pressed="false">Colab</button>
             </div>
           </div>
 
@@ -500,9 +500,9 @@
           <label class="admin-field">
             <span>AI DEFAULT (DESKTOP &amp; PILIHAN AWAL)</span>
             <select id="admin-default-ai" class="admin-select">
-              <option value="qwen_colab">Google Colab (Qwen 2.1 Turbo)</option>
               <option value="qwen_bifrost">Server Lab / Bifrost (Qwen 2.1)</option>
               <option value="bonsai">Server Lab / Bifrost (Bonsai 4B)</option>
+              <option value="qwen_colab">Google Colab (Qwen 2.1 Turbo)</option>
             </select>
           </label>
           <div class="admin-field">
@@ -642,6 +642,6 @@
       enabledModels: {{ enabled_ai_models | tojson }}
     };
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='56') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='57') }}"></script>
 </body>
 </html>

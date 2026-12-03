@@ -27,7 +27,7 @@
   let activeStyleName = 'Starry Night';
   let activeStyleFrameCategory = 'Eropa';
   let selectedFrameId = '';
-  let selectedAiModel = 'qwen_colab';
+  let selectedAiModel = 'qwen_bifrost';
   let selectedSteps = 4;
   let guestName = 'UNESA';
   let guestEmail = '';
@@ -675,7 +675,7 @@
       : valid.slice();
     if (!enabled.length) enabled = valid.slice();
 
-    let def = String(defaultModel || 'qwen_colab').trim().toLowerCase();
+    let def = String(defaultModel || 'qwen_bifrost').trim().toLowerCase();
     if (!valid.includes(def)) def = enabled[0];
 
     // Desktop selalu pakai default AI dari admin; mobile pakai default AI (atau AI aktif pertama jika default disembunyikan)
@@ -2199,7 +2199,7 @@
         });
         const cfg = await res.json();
         if (!res.ok) throw new Error(cfg.error || 'Akses ditolak.');
-        if (defaultAiSelect) defaultAiSelect.value = cfg.DEFAULT_AI_MODEL || 'qwen_colab';
+        if (defaultAiSelect) defaultAiSelect.value = cfg.DEFAULT_AI_MODEL || 'qwen_bifrost';
         const enabledList = String(cfg.ENABLED_AI_MODELS || 'qwen_bifrost,bonsai,qwen_colab')
           .split(',')
           .map(s => s.trim().toLowerCase())
