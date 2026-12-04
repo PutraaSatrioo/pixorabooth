@@ -914,7 +914,6 @@
     if (captureSequenceActive) return;
     captureSequenceActive = true;
     capturedPhotos = [];
-    playSectionVoice('capture');
     selectedForFrame.clear();
     shotCounter.textContent = `0 / ${maxPhotos}`;
     preview.hidden = true;

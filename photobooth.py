@@ -1377,8 +1377,7 @@ def admin_set_config():
 _TTS_SECTION_PROMPTS = {
     'welcome': 'Halo! Selamat datang di Pixora. Silakan masukkan namamu dengan bahasa isyarat SIBI atau keyboard, lalu acungkan jempol atau klik Done untuk melanjutkan.',
     'style': 'Sekarang atur posisimu di depan kamera, lalu pilih gaya lukisan favoritmu di sebelah kanan untuk mulai berfoto.',
-    'capture': 'Bersiap ya! Kamera akan mengambil lima foto otomatis. Tunjukkan gaya terbaikmu!',
-    'picker': 'Keren! Sekarang pilih tiga foto terbaikmu untuk dicetak ke frame, lalu klik lanjutkan atau acungkan jempol.',
+    'picker': 'Sekarang pilih tiga foto terbaikmu untuk dicetak ke frame, lalu klik lanjutkan atau acungkan jempol.',
     'processing': 'Sebentar ya, AI sedang melukis ulang fotomu menjadi karya seni. Mohon tunggu sejenak.',
     'result': 'Karyamu sudah siap! Kamu bisa scan QR Google Drive di samping frame, atau acungkan jempol untuk kembali ke halaman awal.',
 }
