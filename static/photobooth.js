@@ -2318,7 +2318,7 @@
         if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
         if (elEnabledCb) elEnabledCb.checked = (cfg.ELEVENLABS_ENABLED || 'true') !== 'false';
         if (elKeyInput) elKeyInput.value = cfg.ELEVENLABS_API_KEY || '';
-        if (elVoiceInput) elVoiceInput.value = cfg.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
+        if (elVoiceInput) elVoiceInput.value = cfg.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
         if (elModelInput) elModelInput.value = cfg.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
@@ -2428,7 +2428,7 @@
           body: JSON.stringify({
             test: true,
             api_key: elKeyInput?.value.trim() || '',
-            voice_id: elVoiceInput?.value.trim() || '21m00Tcm4TlvDq8ikWAM',
+            voice_id: elVoiceInput?.value.trim() || 'EXAVITQu4vr4xnSDxMaL',
             model_id: elModelInput?.value.trim() || 'eleven_multilingual_v2',
             text: 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap memandu pengunjung.',
           }),
@@ -2485,7 +2485,7 @@
             NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
             ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
             ELEVENLABS_API_KEY: elKeyInput?.value.trim() || '',
-            ELEVENLABS_VOICE_ID: elVoiceInput?.value.trim() || '21m00Tcm4TlvDq8ikWAM',
+            ELEVENLABS_VOICE_ID: elVoiceInput?.value.trim() || 'EXAVITQu4vr4xnSDxMaL',
             ELEVENLABS_MODEL_ID: elModelInput?.value.trim() || 'eleven_multilingual_v2',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
             IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',

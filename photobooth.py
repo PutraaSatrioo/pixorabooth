@@ -1347,7 +1347,7 @@ def admin_get_config():
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
         'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
         'ELEVENLABS_API_KEY': os.environ.get('ELEVENLABS_API_KEY', '').strip(),
-        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', '21m00Tcm4TlvDq8ikWAM').strip(),
+        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', 'EXAVITQu4vr4xnSDxMaL').strip(),
         'ELEVENLABS_MODEL_ID': os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),
@@ -1396,7 +1396,7 @@ def api_elevenlabs_tts():
 
     enabled = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
     api_key = (body.get('api_key') if is_admin_test else None) or os.environ.get('ELEVENLABS_API_KEY', '').strip()
-    voice_id = (body.get('voice_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_VOICE_ID', '21m00Tcm4TlvDq8ikWAM').strip()
+    voice_id = (body.get('voice_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_VOICE_ID', 'EXAVITQu4vr4xnSDxMaL').strip()
     model_id = (body.get('model_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip()
 
     if not is_admin_test and (not enabled or not api_key):
@@ -1404,7 +1404,7 @@ def api_elevenlabs_tts():
     if not api_key:
         return jsonify(ok=False, error='ELEVENLABS_API_KEY belum diisi.'), 400
     if not voice_id:
-        voice_id = '21m00Tcm4TlvDq8ikWAM'
+        voice_id = 'EXAVITQu4vr4xnSDxMaL'
     if not model_id:
         model_id = 'eleven_multilingual_v2'
 
