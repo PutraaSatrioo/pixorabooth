@@ -1295,8 +1295,7 @@ def index():
         or ''
     ).strip()
     default_ai_model, enabled_ai_models = _get_ai_visibility_config()
-    el_enabled = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
-    el_ready = el_enabled and bool(os.environ.get('ELEVENLABS_API_KEY', '').strip())
+    el_ready = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
     return render_template(
         'photobooth.html',
         styles=STYLES,

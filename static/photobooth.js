@@ -496,25 +496,13 @@
     });
   }
 
-  async function playSectionVoice(section) {
-    if (!section || !voiceGuideReady || voiceUserMuted) return;
+  const STATIC_VOICE_SECTIONS = new Set(['welcome', 'style', 'picker', 'processing', 'result']);
+
+  function playSectionVoice(section) {
+    if (!section || !voiceGuideReady || voiceUserMuted || !STATIC_VOICE_SECTIONS.has(section)) return;
     stopActiveVoice();
     try {
-      let blobUrl = ttsBlobCache.get(section);
-      if (!blobUrl) {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ section }),
-        });
-        if (res.status === 204 || !res.ok) return;
-        const blob = await res.blob();
-        if (!blob || !blob.size) return;
-        blobUrl = URL.createObjectURL(blob);
-        ttsBlobCache.set(section, blobUrl);
-      }
-      if (voiceUserMuted) return;
-      const audio = new Audio(blobUrl);
+      const audio = new Audio(`/static/audio/${section}.mp3?v=1`);
       activeTtsAudio = audio;
       audio.play().catch((err) => {
         if (err && err.name === 'NotAllowedError') {
@@ -2495,8 +2483,7 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan.');
         applyAiConfig(chosenDefault, chosenEnabled);
-        voiceGuideReady = !!(elEnabledCb?.checked && (elKeyInput?.value.trim() || voiceGuideReady));
-        ttsBlobCache.clear();
+        voiceGuideReady = !!(elEnabledCb?.checked);
         updateVoicePillUI();
         const targets = [];
         if (data.saved_env) targets.push('.env');
