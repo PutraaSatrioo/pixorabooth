@@ -502,7 +502,8 @@
     if (!section || !voiceGuideReady || voiceUserMuted || !STATIC_VOICE_SECTIONS.has(section)) return;
     stopActiveVoice();
     try {
-      const audio = new Audio(`/static/audio/${section}.mp3?v=1`);
+      const fileName = isMobile ? `mobile_${section}.mp3` : `${section}.mp3`;
+      const audio = new Audio(`/static/audio/${fileName}?v=2`);
       activeTtsAudio = audio;
       audio.play().catch((err) => {
         if (err && err.name === 'NotAllowedError') {
@@ -866,6 +867,7 @@
     if (step === 'welcome') {
       if (mobileWelcome) mobileWelcome.hidden = false;
       if (appEl) appEl.hidden = true;
+      playSectionVoice('welcome');
     } else if (step === 'style') {
       if (mobileWelcome) mobileWelcome.hidden = true;
       if (appEl) appEl.hidden = false;
