@@ -575,27 +575,10 @@
           <input id="admin-nesamate-url" type="url" placeholder="https://nesamate.vercel.app/api">
         </label>
         <div class="admin-ai-config-box">
-          <div class="admin-tts-header">
-            <label class="admin-checkbox-pill">
-              <input id="admin-elevenlabs-enabled" type="checkbox" checked>
-              <span>AKTIFKAN SUARA ELEVENLABS (TIAP SECTION)</span>
-            </label>
-            <button class="admin-check-btn" id="admin-test-tts-btn" type="button">TES SUARA</button>
-          </div>
-          <label class="admin-field">
-            <span>ELEVENLABS API KEY (xi-api-key)</span>
-            <input id="admin-elevenlabs-key" type="password" placeholder="sk_...">
+          <label class="admin-checkbox-pill">
+            <input id="admin-elevenlabs-enabled" type="checkbox" checked>
+            <span>AKTIFKAN SUARA PANDUAN (TIAP SECTION)</span>
           </label>
-          <div class="admin-field-row admin-field-row-2">
-            <label class="admin-field">
-              <span>ELEVENLABS VOICE ID</span>
-              <input id="admin-elevenlabs-voice" type="text" placeholder="cgSgspJ2msm6clMCkdW9">
-            </label>
-            <label class="admin-field">
-              <span>ELEVENLABS MODEL ID</span>
-              <input id="admin-elevenlabs-model" type="text" placeholder="eleven_multilingual_v2">
-            </label>
-          </div>
         </div>
         <div class="admin-field-row">
           <label class="admin-field">
@@ -667,6 +650,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='61') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='62') }}"></script>
 </body>
 </html>

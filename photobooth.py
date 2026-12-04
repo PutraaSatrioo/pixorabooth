@@ -706,9 +706,6 @@ _ADMIN_ALLOWED_KEYS = (
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
     'ELEVENLABS_ENABLED',
-    'ELEVENLABS_API_KEY',
-    'ELEVENLABS_VOICE_ID',
-    'ELEVENLABS_MODEL_ID',
 )
 
 
@@ -1345,9 +1342,6 @@ def admin_get_config():
         'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
         'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
-        'ELEVENLABS_API_KEY': os.environ.get('ELEVENLABS_API_KEY', '').strip(),
-        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', 'cgSgspJ2msm6clMCkdW9').strip(),
-        'ELEVENLABS_MODEL_ID': os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),
         'pin_required': bool(os.environ.get('ADMIN_PIN', '').strip()),

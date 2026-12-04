@@ -2257,10 +2257,6 @@
     const sbAuthKeyInput = document.getElementById('admin-sb-auth-key');
     const nesamateUrlInput = document.getElementById('admin-nesamate-url');
     const elEnabledCb = document.getElementById('admin-elevenlabs-enabled');
-    const elKeyInput = document.getElementById('admin-elevenlabs-key');
-    const elVoiceInput = document.getElementById('admin-elevenlabs-voice');
-    const elModelInput = document.getElementById('admin-elevenlabs-model');
-    const testTtsBtn = document.getElementById('admin-test-tts-btn');
     const stepsInput = document.getElementById('admin-steps');
     const gridWInput = document.getElementById('admin-grid-w');
     const gridHInput = document.getElementById('admin-grid-h');
@@ -2304,9 +2300,6 @@
         if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
         if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
         if (elEnabledCb) elEnabledCb.checked = (cfg.ELEVENLABS_ENABLED || 'true') !== 'false';
-        if (elKeyInput) elKeyInput.value = cfg.ELEVENLABS_API_KEY || '';
-        if (elVoiceInput) elVoiceInput.value = cfg.ELEVENLABS_VOICE_ID || 'cgSgspJ2msm6clMCkdW9';
-        if (elModelInput) elModelInput.value = cfg.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
         if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
@@ -2403,40 +2396,6 @@
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
     checkBtn?.addEventListener('click', checkHealth);
     checkLabBtn?.addEventListener('click', checkLabHealth);
-    testTtsBtn?.addEventListener('click', async () => {
-      if (!testTtsBtn) return;
-      testTtsBtn.disabled = true;
-      testTtsBtn.textContent = 'MEMUAT...';
-      try {
-        stopActiveVoice();
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
-          body: JSON.stringify({
-            test: true,
-            api_key: elKeyInput?.value.trim() || '',
-            voice_id: elVoiceInput?.value.trim() || 'cgSgspJ2msm6clMCkdW9',
-            model_id: elModelInput?.value.trim() || 'eleven_multilingual_v2',
-            text: 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap memandu pengunjung.',
-          }),
-        });
-        if (!res.ok) {
-          let errMsg = `HTTP ${res.status}`;
-          try { const j = await res.json(); errMsg = j.error || errMsg; } catch (_) {}
-          throw new Error(errMsg);
-        }
-        const blob = await res.blob();
-        const audio = new Audio(URL.createObjectURL(blob));
-        activeTtsAudio = audio;
-        await audio.play();
-        notify('Tes suara ElevenLabs berhasil diputar!');
-      } catch (err) {
-        notify('Tes suara gagal: ' + (err.message || err));
-      } finally {
-        testTtsBtn.disabled = false;
-        testTtsBtn.textContent = 'TES SUARA';
-      }
-    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2471,9 +2430,6 @@
             SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
             NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
             ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
-            ELEVENLABS_API_KEY: elKeyInput?.value.trim() || '',
-            ELEVENLABS_VOICE_ID: elVoiceInput?.value.trim() || 'cgSgspJ2msm6clMCkdW9',
-            ELEVENLABS_MODEL_ID: elModelInput?.value.trim() || 'eleven_multilingual_v2',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
             IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
             IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
