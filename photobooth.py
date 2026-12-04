@@ -1347,7 +1347,7 @@ def admin_get_config():
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
         'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
         'ELEVENLABS_API_KEY': os.environ.get('ELEVENLABS_API_KEY', '').strip(),
-        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', 'EXAVITQu4vr4xnSDxMaL').strip(),
+        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', 'cgSgspJ2msm6clMCkdW9').strip(),
         'ELEVENLABS_MODEL_ID': os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),
@@ -1396,7 +1396,7 @@ def api_elevenlabs_tts():
 
     enabled = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
     api_key = (body.get('api_key') if is_admin_test else None) or os.environ.get('ELEVENLABS_API_KEY', '').strip()
-    voice_id = (body.get('voice_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_VOICE_ID', 'EXAVITQu4vr4xnSDxMaL').strip()
+    voice_id = (body.get('voice_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_VOICE_ID', 'cgSgspJ2msm6clMCkdW9').strip()
     model_id = (body.get('model_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip()
 
     if not is_admin_test and (not enabled or not api_key):
@@ -1404,16 +1404,16 @@ def api_elevenlabs_tts():
     if not api_key:
         return jsonify(ok=False, error='ELEVENLABS_API_KEY belum diisi.'), 400
     if not voice_id:
-        voice_id = 'EXAVITQu4vr4xnSDxMaL'
+        voice_id = 'cgSgspJ2msm6clMCkdW9'
     if not model_id:
         model_id = 'eleven_multilingual_v2'
 
     section = str(body.get('section') or '').strip().lower()
     text = str(body.get('text') or '').strip() if is_admin_test else _TTS_SECTION_PROMPTS.get(section, '')
     if not text:
-        text = _TTS_SECTION_PROMPTS.get(section) or 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap digunakan.'
+        text = _TTS_SECTION_PROMPTS.get(section) or 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap digunakan!'
 
-    cache_key = hashlib.md5(f'{voice_id}|{model_id}|{text}'.encode('utf-8')).hexdigest()
+    cache_key = hashlib.md5(f'{voice_id}|{model_id}|1.12|{text}'.encode('utf-8')).hexdigest()
     if not is_admin_test:
         cached = _TTS_MEM_CACHE.get(cache_key)
         if cached:
@@ -1439,8 +1439,10 @@ def api_elevenlabs_tts():
         'text': text,
         'model_id': model_id,
         'voice_settings': {
-            'stability': 0.5,
-            'similarity_boost': 0.75,
+            'stability': 0.42,
+            'similarity_boost': 0.78,
+            'style': 0.35,
+            'speed': 1.12,
         },
     }
     try:
