@@ -867,7 +867,6 @@
     if (step === 'welcome') {
       if (mobileWelcome) mobileWelcome.hidden = false;
       if (appEl) appEl.hidden = true;
-      playSectionVoice('welcome');
     } else if (step === 'style') {
       if (mobileWelcome) mobileWelcome.hidden = true;
       if (appEl) appEl.hidden = false;
