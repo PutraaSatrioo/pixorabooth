@@ -14,6 +14,7 @@
   const toast = document.getElementById('toast');
   const handCursor = document.getElementById('hand-cursor');
   const handPill = document.getElementById('hand-pill');
+  const voicePill = document.getElementById('voice-pill');
   const shotCounter = document.getElementById('shot-counter');
   const guestGreeting = document.getElementById('guest-greeting');
 
@@ -452,6 +453,89 @@
   }
 
   // ---------------------------------------------------------------------------
+  // ElevenLabs Voice Guide (Perintah Suara Tiap Section)
+  // ---------------------------------------------------------------------------
+
+  let voiceGuideReady = !!window.PIXORA_ELEVENLABS_READY;
+  let voiceUserMuted = false;
+  let activeTtsAudio = null;
+  let pendingAutoplaySection = null;
+  const ttsBlobCache = new Map();
+
+  function stopActiveVoice() {
+    if (activeTtsAudio) {
+      try {
+        activeTtsAudio.pause();
+        activeTtsAudio.currentTime = 0;
+      } catch (_) {}
+      activeTtsAudio = null;
+    }
+  }
+
+  function updateVoicePillUI() {
+    if (!voicePill) return;
+    const isOn = voiceGuideReady && !voiceUserMuted;
+    voicePill.innerHTML = isOn ? '<i></i> SUARA: ON' : '<i></i> SUARA: OFF';
+    voicePill.classList.toggle('is-muted', !isOn);
+    voicePill.classList.toggle('active', isOn);
+  }
+
+  if (voicePill) {
+    updateVoicePillUI();
+    voicePill.addEventListener('click', () => {
+      voiceUserMuted = !voiceUserMuted;
+      if (voiceUserMuted) {
+        stopActiveVoice();
+        notify('Perintah suara dimatikan.');
+      } else if (!voiceGuideReady) {
+        notify('Isi ElevenLabs API Key di Panel ADMIN untuk mengaktifkan suara.');
+      } else {
+        notify('Perintah suara diaktifkan.');
+      }
+      updateVoicePillUI();
+    });
+  }
+
+  async function playSectionVoice(section) {
+    if (!section || !voiceGuideReady || voiceUserMuted) return;
+    stopActiveVoice();
+    try {
+      let blobUrl = ttsBlobCache.get(section);
+      if (!blobUrl) {
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ section }),
+        });
+        if (res.status === 204 || !res.ok) return;
+        const blob = await res.blob();
+        if (!blob || !blob.size) return;
+        blobUrl = URL.createObjectURL(blob);
+        ttsBlobCache.set(section, blobUrl);
+      }
+      if (voiceUserMuted) return;
+      const audio = new Audio(blobUrl);
+      activeTtsAudio = audio;
+      audio.play().catch((err) => {
+        if (err && err.name === 'NotAllowedError') {
+          pendingAutoplaySection = section;
+        }
+      });
+    } catch (_) {}
+  }
+
+  // Jika browser memblokir autoplay suara sebelum klik pertama, putar otomatis saat interaksi pertama
+  ['pointerdown', 'keydown'].forEach(evtName => {
+    document.addEventListener(evtName, () => {
+      if (pendingAutoplaySection && voiceGuideReady && !voiceUserMuted) {
+        const sec = pendingAutoplaySection;
+        pendingAutoplaySection = null;
+        playSectionVoice(sec);
+      }
+    }, { passive: true });
+  });
+
+  // ---------------------------------------------------------------------------
   // Camera & Video Setup
   // ---------------------------------------------------------------------------
 
@@ -647,6 +731,7 @@
     document.getElementById('welcome-screen').hidden = true;
     document.getElementById('photobooth-app').hidden = false;
     notify(`Selamat datang, ${guestName}! Silakan pilih gaya seni untuk mulai jepret.`);
+    playSectionVoice('style');
   });
 
   document.getElementById('desktop-guest-btn')?.addEventListener('click', () => {
@@ -799,6 +884,7 @@
       if (camTopbar) camTopbar.hidden = true;
       if (camControls) camControls.hidden = true;
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      playSectionVoice('style');
     } else if (step === 'camera') {
       if (mobileWelcome) mobileWelcome.hidden = true;
       if (appEl) appEl.hidden = false;
@@ -828,6 +914,7 @@
     if (captureSequenceActive) return;
     captureSequenceActive = true;
     capturedPhotos = [];
+    playSectionVoice('capture');
     selectedForFrame.clear();
     shotCounter.textContent = `0 / ${maxPhotos}`;
     preview.hidden = true;
@@ -906,6 +993,7 @@
     if (!isMobile) {
       notify('Foto berhasil diambil! Pilih 3 foto terbaikmu untuk frame.');
     }
+    playSectionVoice('picker');
   }
 
   // ---------------------------------------------------------------------------
@@ -1033,6 +1121,7 @@
   async function submitCaptureJob() {
     skipWaitingCurrentJob = false;
     document.getElementById('capture-picker').hidden = true;
+    playSectionVoice('processing');
     document.getElementById('result-section').hidden = true;
     const bar = document.getElementById('progress-bar');
     const pctLabel = document.getElementById('processing-pct');
@@ -1223,6 +1312,7 @@
       if (btnDriveLabel) btnDriveLabel.textContent = 'SIMPAN KE GOOGLE DRIVE';
     }
     document.getElementById('result-section').hidden = false;
+    playSectionVoice('result');
     // Pastikan event "completed" terkirim ke NesaMate sebelum user klik tombol kembali
     reportNesaMateCompleted(jobId);
     // Getarkan HP fisik saat render selesai di mobile
@@ -1674,6 +1764,7 @@
     if (placeholder) placeholder.hidden = !!cameraStream;
     document.getElementById('welcome-screen').hidden = true;
     document.getElementById('photobooth-app').hidden = false;
+    playSectionVoice('style');
   }
 
   document.getElementById('start-over').addEventListener('click', resetForAnotherPhotoSession);
@@ -1874,6 +1965,7 @@
     resetSibiPrediction();
     resetPickerThumbsState();
     resetResultThumbsState();
+    playSectionVoice('welcome');
 
     // Beri jeda cooldown 1.5 detik sebelum gestur jempol di layar awal aktif lagi
     thumbsUpCooldown = true;
@@ -2177,6 +2269,11 @@
     const sbAuthUrlInput = document.getElementById('admin-sb-auth-url');
     const sbAuthKeyInput = document.getElementById('admin-sb-auth-key');
     const nesamateUrlInput = document.getElementById('admin-nesamate-url');
+    const elEnabledCb = document.getElementById('admin-elevenlabs-enabled');
+    const elKeyInput = document.getElementById('admin-elevenlabs-key');
+    const elVoiceInput = document.getElementById('admin-elevenlabs-voice');
+    const elModelInput = document.getElementById('admin-elevenlabs-model');
+    const testTtsBtn = document.getElementById('admin-test-tts-btn');
     const stepsInput = document.getElementById('admin-steps');
     const gridWInput = document.getElementById('admin-grid-w');
     const gridHInput = document.getElementById('admin-grid-h');
@@ -2219,6 +2316,10 @@
         if (sbAuthUrlInput) sbAuthUrlInput.value = cfg.SUPABASE_AUTH_URL || '';
         if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
         if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
+        if (elEnabledCb) elEnabledCb.checked = (cfg.ELEVENLABS_ENABLED || 'true') !== 'false';
+        if (elKeyInput) elKeyInput.value = cfg.ELEVENLABS_API_KEY || '';
+        if (elVoiceInput) elVoiceInput.value = cfg.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
+        if (elModelInput) elModelInput.value = cfg.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
         if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
@@ -2315,6 +2416,40 @@
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
     checkBtn?.addEventListener('click', checkHealth);
     checkLabBtn?.addEventListener('click', checkLabHealth);
+    testTtsBtn?.addEventListener('click', async () => {
+      if (!testTtsBtn) return;
+      testTtsBtn.disabled = true;
+      testTtsBtn.textContent = 'MEMUAT...';
+      try {
+        stopActiveVoice();
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
+          body: JSON.stringify({
+            test: true,
+            api_key: elKeyInput?.value.trim() || '',
+            voice_id: elVoiceInput?.value.trim() || '21m00Tcm4TlvDq8ikWAM',
+            model_id: elModelInput?.value.trim() || 'eleven_multilingual_v2',
+            text: 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap memandu pengunjung.',
+          }),
+        });
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try { const j = await res.json(); errMsg = j.error || errMsg; } catch (_) {}
+          throw new Error(errMsg);
+        }
+        const blob = await res.blob();
+        const audio = new Audio(URL.createObjectURL(blob));
+        activeTtsAudio = audio;
+        await audio.play();
+        notify('Tes suara ElevenLabs berhasil diputar!');
+      } catch (err) {
+        notify('Tes suara gagal: ' + (err.message || err));
+      } finally {
+        testTtsBtn.disabled = false;
+        testTtsBtn.textContent = 'TES SUARA';
+      }
+    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2348,6 +2483,10 @@
             SUPABASE_AUTH_URL: sbAuthUrlInput?.value.trim() || '',
             SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
             NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
+            ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
+            ELEVENLABS_API_KEY: elKeyInput?.value.trim() || '',
+            ELEVENLABS_VOICE_ID: elVoiceInput?.value.trim() || '21m00Tcm4TlvDq8ikWAM',
+            ELEVENLABS_MODEL_ID: elModelInput?.value.trim() || 'eleven_multilingual_v2',
             BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
             IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
             IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
@@ -2357,6 +2496,9 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan.');
         applyAiConfig(chosenDefault, chosenEnabled);
+        voiceGuideReady = !!(elEnabledCb?.checked && (elKeyInput?.value.trim() || voiceGuideReady));
+        ttsBlobCache.clear();
+        updateVoicePillUI();
         const targets = [];
         if (data.saved_env) targets.push('.env');
         if (data.saved_supabase) targets.push('Supabase');
@@ -2386,6 +2528,7 @@
     setupPhysicalInputHandlers();
     buildVirtualKeyboard();
     loadSibiModel();
+    playSectionVoice('welcome');
   }
   startCamera();
   initSupabaseGoogleAuth();

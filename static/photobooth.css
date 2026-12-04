@@ -4163,6 +4163,22 @@ body.is-mobile .ai-selector-bar {
   margin: 0;
 }
 
+.admin-tts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.voice-pill {
+  cursor: pointer;
+}
+
+.voice-pill.is-muted {
+  opacity: 0.58;
+}
+
 .sibi-guide-steps {
   display: flex;
   flex-direction: column;

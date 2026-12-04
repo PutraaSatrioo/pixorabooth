@@ -705,6 +705,10 @@ _ADMIN_ALLOWED_KEYS = (
     'BONSAI_API_STEPS',
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
+    'ELEVENLABS_ENABLED',
+    'ELEVENLABS_API_KEY',
+    'ELEVENLABS_VOICE_ID',
+    'ELEVENLABS_MODEL_ID',
 )
 
 
@@ -1291,6 +1295,8 @@ def index():
         or ''
     ).strip()
     default_ai_model, enabled_ai_models = _get_ai_visibility_config()
+    el_enabled = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
+    el_ready = el_enabled and bool(os.environ.get('ELEVENLABS_API_KEY', '').strip())
     return render_template(
         'photobooth.html',
         styles=STYLES,
@@ -1300,6 +1306,7 @@ def index():
         admin_emails=_allowed_admin_emails(),
         default_ai_model=default_ai_model,
         enabled_ai_models=enabled_ai_models,
+        elevenlabs_ready=el_ready,
     )
 
 
@@ -1338,6 +1345,10 @@ def admin_get_config():
         'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
         'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
         'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
+        'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
+        'ELEVENLABS_API_KEY': os.environ.get('ELEVENLABS_API_KEY', '').strip(),
+        'ELEVENLABS_VOICE_ID': os.environ.get('ELEVENLABS_VOICE_ID', '21m00Tcm4TlvDq8ikWAM').strip(),
+        'ELEVENLABS_MODEL_ID': os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),
         'pin_required': bool(os.environ.get('ADMIN_PIN', '').strip()),
@@ -1357,6 +1368,108 @@ def admin_set_config():
         return jsonify(ok=False, error='Tidak ada perubahan konfigurasi.'), 400
     res = _save_runtime_config(updates)
     return jsonify(ok=True, **res)
+
+
+# ---------------------------------------------------------------------------
+# ElevenLabs Text-to-Speech (Perintah Suara Tiap Section + Cache Hemat Kuota)
+# ---------------------------------------------------------------------------
+
+_TTS_SECTION_PROMPTS = {
+    'welcome': 'Halo! Selamat datang di Pixora. Silakan masukkan namamu dengan bahasa isyarat SIBI atau keyboard, lalu acungkan jempol atau klik Done untuk melanjutkan.',
+    'style': 'Sekarang atur posisimu di depan kamera, lalu pilih gaya lukisan favoritmu di sebelah kanan untuk mulai berfoto.',
+    'capture': 'Bersiap ya! Kamera akan mengambil lima foto otomatis. Tunjukkan gaya terbaikmu!',
+    'picker': 'Keren! Sekarang pilih tiga foto terbaikmu untuk dicetak ke frame, lalu klik lanjutkan atau acungkan jempol.',
+    'processing': 'Sebentar ya, AI sedang melukis ulang fotomu menjadi karya seni. Mohon tunggu sejenak.',
+    'result': 'Karyamu sudah siap! Kamu bisa scan QR Google Drive di samping frame, atau acungkan jempol untuk kembali ke halaman awal.',
+}
+_TTS_MEM_CACHE = {}
+_TTS_CACHE_DIR = os.path.join('/tmp' if os.environ.get('VERCEL') else ROOT, '.tts_cache')
+
+
+@app.post('/api/tts')
+def api_elevenlabs_tts():
+    import hashlib
+    from flask import Response
+    _load_runtime_config()
+    body = request.get_json(silent=True) or {}
+    is_admin_test = bool(body.get('test')) and _is_authorized_admin_request()
+
+    enabled = os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower() != 'false'
+    api_key = (body.get('api_key') if is_admin_test else None) or os.environ.get('ELEVENLABS_API_KEY', '').strip()
+    voice_id = (body.get('voice_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_VOICE_ID', '21m00Tcm4TlvDq8ikWAM').strip()
+    model_id = (body.get('model_id') if is_admin_test else None) or os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2').strip()
+
+    if not is_admin_test and (not enabled or not api_key):
+        return ('', 204)
+    if not api_key:
+        return jsonify(ok=False, error='ELEVENLABS_API_KEY belum diisi.'), 400
+    if not voice_id:
+        voice_id = '21m00Tcm4TlvDq8ikWAM'
+    if not model_id:
+        model_id = 'eleven_multilingual_v2'
+
+    section = str(body.get('section') or '').strip().lower()
+    text = str(body.get('text') or '').strip() if is_admin_test else _TTS_SECTION_PROMPTS.get(section, '')
+    if not text:
+        text = _TTS_SECTION_PROMPTS.get(section) or 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap digunakan.'
+
+    cache_key = hashlib.md5(f'{voice_id}|{model_id}|{text}'.encode('utf-8')).hexdigest()
+    if not is_admin_test:
+        cached = _TTS_MEM_CACHE.get(cache_key)
+        if cached:
+            return Response(cached, mimetype='audio/mpeg', headers={'Cache-Control': 'public, max-age=86400'})
+        disk_path = os.path.join(_TTS_CACHE_DIR, f'{cache_key}.mp3')
+        if os.path.isfile(disk_path):
+            try:
+                with open(disk_path, 'rb') as f:
+                    audio_bytes = f.read()
+                if audio_bytes:
+                    _TTS_MEM_CACHE[cache_key] = audio_bytes
+                    return Response(audio_bytes, mimetype='audio/mpeg', headers={'Cache-Control': 'public, max-age=86400'})
+            except Exception:
+                pass
+
+    url = f'https://api.elevenlabs.io/v1/text-to-speech/{voice_id}'
+    headers = {
+        'xi-api-key': api_key,
+        'Accept': 'audio/mpeg',
+        'Content-Type': 'application/json',
+    }
+    payload = {
+        'text': text,
+        'model_id': model_id,
+        'voice_settings': {
+            'stability': 0.5,
+            'similarity_boost': 0.75,
+        },
+    }
+    try:
+        resp = _get_http_session().post(url, headers=headers, json=payload, timeout=20)
+        if resp.status_code != 200:
+            err_msg = resp.text[:220]
+            try:
+                j = resp.json()
+                detail = j.get('detail')
+                if isinstance(detail, dict):
+                    err_msg = detail.get('message') or str(detail)
+                elif detail:
+                    err_msg = str(detail)
+            except Exception:
+                pass
+            return jsonify(ok=False, error=f'ElevenLabs HTTP {resp.status_code}: {err_msg}'), 502
+        audio_bytes = resp.content
+        if not audio_bytes:
+            return jsonify(ok=False, error='Audio kosong dari ElevenLabs.'), 502
+        _TTS_MEM_CACHE[cache_key] = audio_bytes
+        try:
+            os.makedirs(_TTS_CACHE_DIR, exist_ok=True)
+            with open(os.path.join(_TTS_CACHE_DIR, f'{cache_key}.mp3'), 'wb') as f:
+                f.write(audio_bytes)
+        except Exception:
+            pass
+        return Response(audio_bytes, mimetype='audio/mpeg', headers={'Cache-Control': 'public, max-age=86400'})
+    except Exception as exc:
+        return jsonify(ok=False, error=f'Gagal menghubungi ElevenLabs: {exc}'), 502
 
 
 def _friendly_health_error(exc):

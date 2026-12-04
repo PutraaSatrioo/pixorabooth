@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='61') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='62') }}">
 </head>
 <body>
   <!-- Persistent background video element & macOS always-active camera keep-alive host -->
@@ -155,6 +155,7 @@
           <span class="guest-greeting" id="guest-greeting">Halo, Sobat Seni</span>
         </div>
         <div class="topbar-right">
+          <span class="hand-pill voice-pill" id="voice-pill" title="Klik untuk menyalakan / mematikan perintah suara"><i></i> SUARA: ON</span>
           <span class="hand-pill" id="hand-pill"><i></i> KONTROL TANGAN</span>
           <span class="top-tag">PHOTOBOOTH SENI</span>
         </div>
@@ -573,6 +574,29 @@
           <span>NESAMATE API BASE URL</span>
           <input id="admin-nesamate-url" type="url" placeholder="https://nesamate.vercel.app/api">
         </label>
+        <div class="admin-ai-config-box">
+          <div class="admin-tts-header">
+            <label class="admin-checkbox-pill">
+              <input id="admin-elevenlabs-enabled" type="checkbox" checked>
+              <span>AKTIFKAN SUARA ELEVENLABS (TIAP SECTION)</span>
+            </label>
+            <button class="admin-check-btn" id="admin-test-tts-btn" type="button">TES SUARA</button>
+          </div>
+          <label class="admin-field">
+            <span>ELEVENLABS API KEY (xi-api-key)</span>
+            <input id="admin-elevenlabs-key" type="password" placeholder="sk_...">
+          </label>
+          <div class="admin-field-row admin-field-row-2">
+            <label class="admin-field">
+              <span>ELEVENLABS VOICE ID</span>
+              <input id="admin-elevenlabs-voice" type="text" placeholder="21m00Tcm4TlvDq8ikWAM">
+            </label>
+            <label class="admin-field">
+              <span>ELEVENLABS MODEL ID</span>
+              <input id="admin-elevenlabs-model" type="text" placeholder="eleven_multilingual_v2">
+            </label>
+          </div>
+        </div>
         <div class="admin-field-row">
           <label class="admin-field">
             <span>DEFAULT STEP (2–4)</span>
@@ -641,7 +665,8 @@
       defaultModel: {{ default_ai_model | tojson }},
       enabledModels: {{ enabled_ai_models | tojson }}
     };
+    window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='57') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='58') }}"></script>
 </body>
 </html>
