@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='63') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='64') }}">
 </head>
 <body>
   <!-- Persistent background video element & macOS always-active camera keep-alive host -->
@@ -475,8 +475,8 @@
       <button class="qr-close-btn" id="admin-close-btn" type="button" aria-label="Tutup">&times;</button>
       <div class="admin-header">
         <span class="admin-eyebrow">PIXORA &middot; PANEL ADMIN</span>
-        <h2>Pengaturan API Colab</h2>
-        <p>Ubah URL Google Colab secara langsung tanpa perlu push ke GitHub.</p>
+        <h2>Pengaturan API &amp; Database</h2>
+        <p>Kelola server AI, Google Drive, dan migrasi Supabase secara langsung tanpa perlu push ke GitHub.</p>
       </div>
 
       <div class="admin-health-panel">
@@ -497,130 +497,150 @@
       </div>
 
       <form id="admin-config-form" class="admin-form">
-        <div class="admin-ai-config-box">
-          <label class="admin-field">
-            <span>AI DEFAULT (DESKTOP &amp; PILIHAN AWAL)</span>
-            <select id="admin-default-ai" class="admin-select">
-              <option value="qwen_bifrost">Server Lab / Bifrost (Qwen 2.1)</option>
-              <option value="bonsai">Server Lab / Bifrost (Bonsai 4B)</option>
-              <option value="qwen_colab">Google Colab (Qwen 2.1 Turbo)</option>
-            </select>
-          </label>
-          <div class="admin-field">
-            <span>AI YANG DITAMPILKAN KE PENGGUNA <small>(hilangkan centang untuk menyembunyikan AI)</small></span>
-            <div class="admin-checkbox-row">
-              <label class="admin-checkbox-pill">
-                <input id="admin-enable-qwen-colab" type="checkbox" value="qwen_colab" checked>
-                <span>Colab</span>
+        <div class="admin-sections-grid">
+          <!-- Section 1: Engine AI & Server Lab (Bifrost) -->
+          <section class="admin-section-card">
+            <h3 class="admin-section-title">01 &middot; ENGINE AI &amp; SERVER LAB</h3>
+            <label class="admin-field">
+              <span>AI DEFAULT (DESKTOP &amp; PILIHAN AWAL)</span>
+              <select id="admin-default-ai" class="admin-select">
+                <option value="qwen_bifrost">Server Lab / Bifrost (Qwen 2.1)</option>
+                <option value="bonsai">Server Lab / Bifrost (Bonsai 4B)</option>
+                <option value="qwen_colab">Google Colab (Qwen 2.1 Turbo)</option>
+              </select>
+            </label>
+            <div class="admin-field">
+              <span>AI YANG DITAMPILKAN KE PENGGUNA <small>(hilangkan centang untuk sembunyikan)</small></span>
+              <div class="admin-checkbox-row">
+                <label class="admin-checkbox-pill">
+                  <input id="admin-enable-qwen-colab" type="checkbox" value="qwen_colab" checked>
+                  <span>Colab</span>
+                </label>
+                <label class="admin-checkbox-pill">
+                  <input id="admin-enable-qwen-bifrost" type="checkbox" value="qwen_bifrost" checked>
+                  <span>Qwen 2.1 (Lab)</span>
+                </label>
+                <label class="admin-checkbox-pill">
+                  <input id="admin-enable-bonsai" type="checkbox" value="bonsai" checked>
+                  <span>Bonsai 4B</span>
+                </label>
+              </div>
+            </div>
+            <label class="admin-field">
+              <span>SERVER LAB / BIFROST URL</span>
+              <input id="admin-bifrost-url" type="url" placeholder="https://bifrost.hcm-lab.id/v1/chat/completions" required>
+            </label>
+            <label class="admin-field">
+              <span>API KEY (IMAGE_API_KEY)</span>
+              <input id="admin-api-key" type="text" placeholder="sk-bf-...">
+            </label>
+            <div class="admin-field-row admin-field-row-2">
+              <label class="admin-field">
+                <span>MODEL QWEN 2.1 (LAB)</span>
+                <input id="admin-qwen-model" type="text" placeholder="Qwen/Qwen-Image-2.1">
               </label>
-              <label class="admin-checkbox-pill">
-                <input id="admin-enable-qwen-bifrost" type="checkbox" value="qwen_bifrost" checked>
-                <span>Qwen 2.1 (Lab)</span>
-              </label>
-              <label class="admin-checkbox-pill">
-                <input id="admin-enable-bonsai" type="checkbox" value="bonsai" checked>
-                <span>Bonsai 4B</span>
+              <label class="admin-field">
+                <span>MODEL BONSAI 4B</span>
+                <input id="admin-bonsai-model" type="text" placeholder="vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked">
               </label>
             </div>
-          </div>
-        </div>
-        <label class="admin-field">
-          <span>SERVER LAB / BIFROST URL (Qwen 2.1 &amp; Bonsai 4B)</span>
-          <input id="admin-bifrost-url" type="url" placeholder="https://bifrost.hcm-lab.id/v1/chat/completions" required>
-        </label>
-        <label class="admin-field">
-          <span>API KEY (IMAGE_API_KEY)</span>
-          <input id="admin-api-key" type="text" placeholder="sk-bf-...">
-        </label>
-        <div class="admin-field-row admin-field-row-2">
-          <label class="admin-field">
-            <span>MODEL QWEN 2.1 (LAB)</span>
-            <input id="admin-qwen-model" type="text" placeholder="Qwen/Qwen-Image-2.1">
-          </label>
-          <label class="admin-field">
-            <span>MODEL BONSAI 4B</span>
-            <input id="admin-bonsai-model" type="text" placeholder="vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked">
-          </label>
-        </div>
-        <label class="admin-field">
-          <span>GOOGLE COLAB API URL <small>(otomatis mengisi Health URL)</small></span>
-          <input id="admin-api-url" type="url" placeholder="https://xxxx.trycloudflare.com/v1/chat/completions">
-        </label>
-        <label class="admin-field">
-          <span>GOOGLE COLAB HEALTH URL</span>
-          <input id="admin-health-url" type="url" placeholder="https://xxxx.trycloudflare.com/health">
-        </label>
-        <label class="admin-field">
-          <span>MODEL GOOGLE COLAB</span>
-          <input id="admin-colab-model" type="text" placeholder="addlabsviral/Qwen-Image-2.1-Turbo-4bit">
-        </label>
-        <label class="admin-field">
-          <span>API GOOGLE DRIVE (GAS_WEBHOOK_URL)</span>
-          <input id="admin-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-        </label>
-        <label class="admin-field">
-          <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
-          <input id="admin-music-folder" type="text" placeholder="1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC">
-        </label>
-        <div class="admin-ai-config-box">
-          <div class="admin-field">
-            <span>MIGRASI DATABASE CONFIG SUPABASE <small>(tabel <code>pixora_config</code> &mdash; semua API otomatis pindah &amp; terhubung ke Supabase baru)</small></span>
-          </div>
-          <label class="admin-field">
-            <span>SUPABASE CONFIG URL (SUPABASE_URL)</span>
-            <input id="admin-sb-config-url" type="url" placeholder="https://xxxx.supabase.co">
-          </label>
-          <label class="admin-field">
-            <span>SUPABASE CONFIG ANON / PUBLISHABLE KEY (SUPABASE_ANON_KEY)</span>
-            <input id="admin-sb-config-key" type="text" placeholder="eyJhbGciOi... atau sb_publishable_...">
-          </label>
-          <div class="admin-health-row" style="margin-top: 4px;">
-            <div class="admin-health-info">
-              <span class="admin-health-label">STATUS MIGRASI SUPABASE</span>
-              <span class="admin-health-status" id="admin-sb-migrate-status">Siap dihubungkan</span>
+          </section>
+
+          <!-- Section 2: Google Colab & Parameter Render -->
+          <section class="admin-section-card">
+            <h3 class="admin-section-title">02 &middot; GOOGLE COLAB &amp; RENDER</h3>
+            <label class="admin-field">
+              <span>GOOGLE COLAB API URL <small>(otomatis mengisi Health URL)</small></span>
+              <input id="admin-api-url" type="url" placeholder="https://xxxx.trycloudflare.com/v1/chat/completions">
+            </label>
+            <label class="admin-field">
+              <span>GOOGLE COLAB HEALTH URL</span>
+              <input id="admin-health-url" type="url" placeholder="https://xxxx.trycloudflare.com/health">
+            </label>
+            <label class="admin-field">
+              <span>MODEL GOOGLE COLAB</span>
+              <input id="admin-colab-model" type="text" placeholder="addlabsviral/Qwen-Image-2.1-Turbo-4bit">
+            </label>
+            <div class="admin-field-row">
+              <label class="admin-field">
+                <span>DEFAULT STEP (2–4)</span>
+                <input id="admin-steps" type="number" min="2" max="4" value="4">
+              </label>
+              <label class="admin-field">
+                <span>GRID WIDTH</span>
+                <input id="admin-grid-w" type="number" min="256" max="1536" step="16" value="512">
+              </label>
+              <label class="admin-field">
+                <span>GRID HEIGHT</span>
+                <input id="admin-grid-h" type="number" min="256" max="1536" step="16" value="384">
+              </label>
             </div>
-            <button class="admin-check-btn" id="admin-migrate-sb-btn" type="button">MIGRASI &amp; HUBUNGKAN</button>
-          </div>
+            <div class="admin-toggle-box">
+              <label class="admin-checkbox-pill">
+                <input id="admin-elevenlabs-enabled" type="checkbox" checked>
+                <span>AKTIFKAN SUARA PANDUAN (TIAP SECTION)</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Section 3: Migrasi Database Config Supabase -->
+          <section class="admin-section-card admin-section-highlight">
+            <h3 class="admin-section-title">03 &middot; MIGRASI DATABASE CONFIG SUPABASE</h3>
+            <p class="admin-section-desc">Masukkan URL &amp; Key Supabase baru (tabel <code>pixora_config</code>) lalu klik <strong>Migrasi &amp; Hubungkan</strong> agar seluruh API otomatis tersalin &amp; berpindah.</p>
+            <label class="admin-field">
+              <span>SUPABASE CONFIG URL (SUPABASE_URL)</span>
+              <input id="admin-sb-config-url" type="url" placeholder="https://xxxx.supabase.co">
+            </label>
+            <label class="admin-field">
+              <span>SUPABASE CONFIG ANON / PUBLISHABLE KEY (SUPABASE_ANON_KEY)</span>
+              <input id="admin-sb-config-key" type="text" placeholder="eyJhbGciOi... atau sb_publishable_...">
+            </label>
+            <div class="admin-health-row admin-migrate-row">
+              <div class="admin-health-info">
+                <span class="admin-health-label">STATUS MIGRASI SUPABASE</span>
+                <span class="admin-health-status" id="admin-sb-migrate-status">Siap dihubungkan</span>
+              </div>
+              <button class="admin-check-btn" id="admin-migrate-sb-btn" type="button">MIGRASI &amp; HUBUNGKAN</button>
+            </div>
+          </section>
+
+          <!-- Section 4: Google Drive, Login Supabase & NesaMate -->
+          <section class="admin-section-card">
+            <h3 class="admin-section-title">04 &middot; DRIVE, LOGIN &amp; NESAMATE</h3>
+            <label class="admin-field">
+              <span>API GOOGLE DRIVE (GAS_WEBHOOK_URL)</span>
+              <input id="admin-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+            </label>
+            <div class="admin-field-row admin-field-row-2">
+              <label class="admin-field">
+                <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
+                <input id="admin-music-folder" type="text" placeholder="1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC">
+              </label>
+              <label class="admin-field">
+                <span>NESAMATE API BASE URL</span>
+                <input id="admin-nesamate-url" type="url" placeholder="https://nesamate.vercel.app/api">
+              </label>
+            </div>
+            <label class="admin-field">
+              <span>DATABASE LOGIN SUPABASE URL</span>
+              <input id="admin-sb-auth-url" type="url" placeholder="https://xxxx.supabase.co">
+            </label>
+            <label class="admin-field">
+              <span>DATABASE LOGIN SUPABASE ANON / PUBLISHABLE KEY</span>
+              <input id="admin-sb-auth-key" type="text" placeholder="sb_publishable_... atau eyJ...">
+            </label>
+          </section>
         </div>
-        <label class="admin-field">
-          <span>DATABASE LOGIN SUPABASE URL</span>
-          <input id="admin-sb-auth-url" type="url" placeholder="https://xxxx.supabase.co">
-        </label>
-        <label class="admin-field">
-          <span>DATABASE LOGIN SUPABASE ANON / PUBLISHABLE KEY</span>
-          <input id="admin-sb-auth-key" type="text" placeholder="sb_publishable_... atau eyJ...">
-        </label>
-        <label class="admin-field">
-          <span>NESAMATE API BASE URL</span>
-          <input id="admin-nesamate-url" type="url" placeholder="https://nesamate.vercel.app/api">
-        </label>
-        <div class="admin-ai-config-box">
-          <label class="admin-checkbox-pill">
-            <input id="admin-elevenlabs-enabled" type="checkbox" checked>
-            <span>AKTIFKAN SUARA PANDUAN (TIAP SECTION)</span>
-          </label>
-        </div>
-        <div class="admin-field-row">
-          <label class="admin-field">
-            <span>DEFAULT STEP (2–4)</span>
-            <input id="admin-steps" type="number" min="2" max="4" value="4">
-          </label>
-          <label class="admin-field">
-            <span>GRID WIDTH</span>
-            <input id="admin-grid-w" type="number" min="256" max="1536" step="16" value="512">
-          </label>
-          <label class="admin-field">
-            <span>GRID HEIGHT</span>
-            <input id="admin-grid-h" type="number" min="256" max="1536" step="16" value="384">
-          </label>
-        </div>
+
         <label class="admin-field" id="admin-pin-wrap" hidden>
           <span>PIN ADMIN</span>
           <input id="admin-pin" type="password" placeholder="Masukkan PIN Admin">
         </label>
-        <p class="admin-storage-note" id="admin-storage-note"></p>
-        <div class="admin-actions">
-          <button class="admin-save-btn" id="admin-save-btn" type="submit">SIMPAN &amp; AKTIFKAN</button>
+        <div class="admin-footer-bar">
+          <p class="admin-storage-note" id="admin-storage-note"></p>
+          <div class="admin-actions">
+            <button class="admin-save-btn" id="admin-save-btn" type="submit">SIMPAN &amp; AKTIFKAN</button>
+          </div>
         </div>
       </form>
     </div>
