@@ -2254,6 +2254,10 @@
     const colabModelInput = document.getElementById('admin-colab-model');
     const gasInput = document.getElementById('admin-gas-url');
     const musicFolderInput = document.getElementById('admin-music-folder');
+    const sbConfigUrlInput = document.getElementById('admin-sb-config-url');
+    const sbConfigKeyInput = document.getElementById('admin-sb-config-key');
+    const sbMigrateBtn = document.getElementById('admin-migrate-sb-btn');
+    const sbMigrateStatusEl = document.getElementById('admin-sb-migrate-status');
     const sbAuthUrlInput = document.getElementById('admin-sb-auth-url');
     const sbAuthKeyInput = document.getElementById('admin-sb-auth-key');
     const nesamateUrlInput = document.getElementById('admin-nesamate-url');
@@ -2297,6 +2301,17 @@
         if (colabModelInput) colabModelInput.value = cfg.COLAB_IMAGE_MODEL || '';
         if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
         if (musicFolderInput) musicFolderInput.value = cfg.MUSIC_GDRIVE_FOLDER_ID || '';
+        if (sbConfigUrlInput) sbConfigUrlInput.value = cfg.SUPABASE_URL || '';
+        if (sbConfigKeyInput) sbConfigKeyInput.value = cfg.SUPABASE_ANON_KEY || '';
+        if (sbMigrateStatusEl) {
+          if (cfg.supabase_configured && cfg.SUPABASE_URL) {
+            sbMigrateStatusEl.className = 'admin-health-status is-ok';
+            sbMigrateStatusEl.textContent = `TERHUBUNG · ${cfg.SUPABASE_URL.replace(/^https?:\/\//, '')}`;
+          } else {
+            sbMigrateStatusEl.className = 'admin-health-status';
+            sbMigrateStatusEl.textContent = 'Belum terhubung ke Supabase';
+          }
+        }
         if (sbAuthUrlInput) sbAuthUrlInput.value = cfg.SUPABASE_AUTH_URL || '';
         if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
         if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
@@ -2398,44 +2413,93 @@
     checkBtn?.addEventListener('click', checkHealth);
     checkLabBtn?.addEventListener('click', checkLabHealth);
 
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    function collectAdminPayload() {
       const chosenEnabled = [];
       if (enableQwenLabCb?.checked) chosenEnabled.push('qwen_bifrost');
       if (enableBonsaiCb?.checked) chosenEnabled.push('bonsai');
       if (enableColabCb?.checked) chosenEnabled.push('qwen_colab');
+      const chosenDefault = defaultAiSelect?.value || chosenEnabled[0] || 'qwen_bifrost';
+      return {
+        chosenEnabled,
+        chosenDefault,
+        payload: {
+          DEFAULT_AI_MODEL: chosenDefault,
+          ENABLED_AI_MODELS: chosenEnabled.join(','),
+          BIFROST_API_URL: bifrostInput?.value.trim() || '',
+          IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
+          QWEN_BIFROST_MODEL: qwenModelInput?.value.trim() || '',
+          BONSAI_IMAGE_MODEL: bonsaiModelInput?.value.trim() || '',
+          IMAGE_API_URL: apiInput?.value.trim() || '',
+          IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
+          COLAB_IMAGE_MODEL: colabModelInput?.value.trim() || '',
+          GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
+          MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
+          SUPABASE_URL: sbConfigUrlInput?.value.trim() || '',
+          SUPABASE_ANON_KEY: sbConfigKeyInput?.value.trim() || '',
+          SUPABASE_AUTH_URL: sbAuthUrlInput?.value.trim() || '',
+          SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
+          NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
+          ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
+          BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
+          IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
+          IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
+          pin: pinInput?.value.trim() || '',
+        },
+      };
+    }
+
+    sbMigrateBtn?.addEventListener('click', async () => {
+      const newUrl = sbConfigUrlInput?.value.trim() || '';
+      const newKey = sbConfigKeyInput?.value.trim() || '';
+      if (!newUrl || !newKey) {
+        notify('Isi SUPABASE_URL dan SUPABASE_ANON_KEY baru terlebih dahulu.');
+        return;
+      }
+      if (sbMigrateStatusEl) {
+        sbMigrateStatusEl.className = 'admin-health-status';
+        sbMigrateStatusEl.textContent = 'Menguji & memigrasi seluruh API ke Supabase baru...';
+      }
+      sbMigrateBtn.disabled = true;
+      try {
+        const { payload } = collectAdminPayload();
+        const res = await fetch('/api/admin/migrate-supabase', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Migrasi Supabase gagal.');
+        if (sbMigrateStatusEl) {
+          sbMigrateStatusEl.className = 'admin-health-status is-ok';
+          sbMigrateStatusEl.textContent = `MIGRASI SUKSES (${data.synced_keys || 0} API tersinkron)`;
+        }
+        notify('Migrasi berhasil! Seluruh API sekarang terhubung ke Supabase baru.');
+        await loadAdminConfig();
+      } catch (err) {
+        if (sbMigrateStatusEl) {
+          sbMigrateStatusEl.className = 'admin-health-status is-err';
+          sbMigrateStatusEl.textContent = err.message || 'Migrasi gagal';
+        }
+        notify('Migrasi Supabase gagal: ' + err.message);
+      } finally {
+        sbMigrateBtn.disabled = false;
+      }
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { chosenEnabled, chosenDefault, payload } = collectAdminPayload();
       if (!chosenEnabled.length) {
         notify('Minimal 1 model AI harus ditampilkan.');
         return;
       }
-      const chosenDefault = defaultAiSelect?.value || chosenEnabled[0];
 
       if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'MENYIMPAN...'; }
       try {
         const res = await fetch('/api/admin/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
-          body: JSON.stringify({
-            DEFAULT_AI_MODEL: chosenDefault,
-            ENABLED_AI_MODELS: chosenEnabled.join(','),
-            BIFROST_API_URL: bifrostInput?.value.trim() || '',
-            IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
-            QWEN_BIFROST_MODEL: qwenModelInput?.value.trim() || '',
-            BONSAI_IMAGE_MODEL: bonsaiModelInput?.value.trim() || '',
-            IMAGE_API_URL: apiInput?.value.trim() || '',
-            IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
-            COLAB_IMAGE_MODEL: colabModelInput?.value.trim() || '',
-            GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
-            MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
-            SUPABASE_AUTH_URL: sbAuthUrlInput?.value.trim() || '',
-            SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
-            NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
-            ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
-            BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
-            IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
-            IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
-            pin: pinInput?.value.trim() || '',
-          }),
+          body: JSON.stringify(payload),
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan.');

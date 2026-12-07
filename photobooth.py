@@ -699,6 +699,8 @@ _ADMIN_ALLOWED_KEYS = (
     'COLAB_IMAGE_MODEL',
     'GAS_WEBHOOK_URL',
     'MUSIC_GDRIVE_FOLDER_ID',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
     'SUPABASE_AUTH_URL',
     'SUPABASE_AUTH_ANON_KEY',
     'NESAMATE_API_BASE',
@@ -709,16 +711,54 @@ _ADMIN_ALLOWED_KEYS = (
 )
 
 
+def _make_supabase_headers(sb_url, sb_key):
+    clean_url = (sb_url or '').strip().rstrip('/')
+    clean_key = (sb_key or '').strip()
+    if not clean_url or not clean_key:
+        return None, None
+    return clean_url, {
+        'apikey': clean_key,
+        'Authorization': f'Bearer {clean_key}',
+        'Content-Type': 'application/json',
+    }
+
+
 def _supabase_rest_headers():
     sb_url = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
     sb_key = (os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip()
-    if not sb_url or not sb_key:
-        return None, None
-    return sb_url, {
-        'apikey': sb_key,
-        'Authorization': f'Bearer {sb_key}',
-        'Content-Type': 'application/json',
-    }
+    return _make_supabase_headers(sb_url, sb_key)
+
+
+def _fetch_supabase_config_row(sb_url, sb_headers):
+    if not sb_url or not sb_headers:
+        return None
+    resp = _get_http_session().get(
+        f'{sb_url}/rest/v1/pixora_config?id=eq.colab_api&select=config',
+        headers=sb_headers,
+        timeout=6,
+    )
+    if not resp.ok:
+        return None
+    rows = resp.json()
+    if isinstance(rows, list) and rows and isinstance(rows[0].get('config'), dict):
+        return rows[0]['config']
+    return {}
+
+
+def _upsert_supabase_config_row(sb_url, sb_headers, cfg_dict):
+    if not sb_url or not sb_headers:
+        return False, 'SUPABASE_URL atau SUPABASE_ANON_KEY kosong.'
+    headers = dict(sb_headers)
+    headers['Prefer'] = 'resolution=merge-duplicates'
+    resp = _get_http_session().post(
+        f'{sb_url}/rest/v1/pixora_config',
+        headers=headers,
+        json={'id': 'colab_api', 'config': cfg_dict},
+        timeout=8,
+    )
+    if resp.ok:
+        return True, None
+    return False, f'HTTP {resp.status_code}: {resp.text[:260]}'
 
 
 def _load_runtime_config(force=False):
@@ -739,20 +779,32 @@ def _load_runtime_config(force=False):
             except Exception:
                 pass
 
+        # Apply migrated Supabase credentials from local runtime file first if present
+        if merged.get('SUPABASE_URL') and merged.get('SUPABASE_ANON_KEY'):
+            os.environ['SUPABASE_URL'] = merged['SUPABASE_URL']
+            os.environ['SUPABASE_ANON_KEY'] = merged['SUPABASE_ANON_KEY']
+
         sb_url, sb_headers = _supabase_rest_headers()
         if sb_url and sb_headers:
             try:
-                resp = _get_http_session().get(
-                    f'{sb_url}/rest/v1/pixora_config?id=eq.colab_api&select=config',
-                    headers=sb_headers,
-                    timeout=5,
-                )
-                if resp.ok:
-                    rows = resp.json()
-                    if isinstance(rows, list) and rows and isinstance(rows[0].get('config'), dict):
-                        for k, v in rows[0]['config'].items():
-                            if k in _ADMIN_ALLOWED_KEYS and v is not None and str(v).strip():
-                                merged[k] = str(v).strip()
+                cfg_row = _fetch_supabase_config_row(sb_url, sb_headers)
+                if isinstance(cfg_row, dict):
+                    for k, v in cfg_row.items():
+                        if k in _ADMIN_ALLOWED_KEYS and v is not None and str(v).strip():
+                            merged[k] = str(v).strip()
+
+                    # Follow 1-hop migration pointer if old Supabase points to a newer Supabase project
+                    next_url = str(cfg_row.get('SUPABASE_URL') or '').strip().rstrip('/')
+                    next_key = str(cfg_row.get('SUPABASE_ANON_KEY') or '').strip()
+                    if next_url and next_key and next_url != sb_url:
+                        hop_url, hop_headers = _make_supabase_headers(next_url, next_key)
+                        hop_row = _fetch_supabase_config_row(hop_url, hop_headers)
+                        if isinstance(hop_row, dict):
+                            for k, v in hop_row.items():
+                                if k in _ADMIN_ALLOWED_KEYS and v is not None and str(v).strip():
+                                    merged[k] = str(v).strip()
+                            merged['SUPABASE_URL'] = next_url
+                            merged['SUPABASE_ANON_KEY'] = next_key
             except Exception:
                 pass
 
@@ -804,11 +856,16 @@ def _save_runtime_config(updates):
         if '/v1/chat/completions' in first_api:
             clean['IMAGE_HEALTH_URL'] = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
 
+    old_sb_url, old_sb_headers = _supabase_rest_headers()
+
     with _RUNTIME_CFG_LOCK:
         merged = dict(_RUNTIME_CFG_CACHE)
         merged.update(clean)
         for k, v in clean.items():
             os.environ[k] = v
+        # When migrating SUPABASE_URL / SUPABASE_ANON_KEY, clear stale service role key if URL changed
+        if 'SUPABASE_URL' in clean and old_sb_url and clean['SUPABASE_URL'].rstrip('/') != old_sb_url:
+            os.environ.pop('SUPABASE_SERVICE_ROLE_KEY', None)
         _RUNTIME_CFG_CACHE = merged
         _RUNTIME_CFG_FETCHED_AT = time.time()
 
@@ -823,24 +880,25 @@ def _save_runtime_config(updates):
     saved_env = _update_local_env_file(clean)
 
     saved_supabase = False
+    supabase_error = None
     sb_url, sb_headers = _supabase_rest_headers()
     if sb_url and sb_headers:
         try:
-            headers = dict(sb_headers)
-            headers['Prefer'] = 'resolution=merge-duplicates'
-            resp = _get_http_session().post(
-                f'{sb_url}/rest/v1/pixora_config',
-                headers=headers,
-                json={'id': 'colab_api', 'config': merged},
-                timeout=8,
-            )
-            saved_supabase = resp.ok
+            saved_supabase, supabase_error = _upsert_supabase_config_row(sb_url, sb_headers, merged)
+        except Exception as exc:
+            supabase_error = str(exc)
+
+    # If migrating to a new Supabase, also write a pointer in the old Supabase so cold-start instances redirect
+    if saved_supabase and old_sb_url and old_sb_headers and sb_url and old_sb_url != sb_url:
+        try:
+            _upsert_supabase_config_row(old_sb_url, old_sb_headers, merged)
         except Exception:
             pass
 
     return {
         'saved_env': saved_env,
         'saved_supabase': saved_supabase,
+        'supabase_error': supabase_error,
         'saved_tmp': saved_tmp,
         'config': merged,
     }
@@ -1335,6 +1393,8 @@ def admin_get_config():
         'COLAB_IMAGE_MODEL': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
         'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', '').strip(),
         'MUSIC_GDRIVE_FOLDER_ID': os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '').strip(),
+        'SUPABASE_URL': os.environ.get('SUPABASE_URL', '').strip(),
+        'SUPABASE_ANON_KEY': os.environ.get('SUPABASE_ANON_KEY', '').strip(),
         'SUPABASE_AUTH_URL': (os.environ.get('SUPABASE_AUTH_URL') or os.environ.get('SUPABASE_URL') or '').strip(),
         'SUPABASE_AUTH_ANON_KEY': (os.environ.get('SUPABASE_AUTH_ANON_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip(),
         'NESAMATE_API_BASE': os.environ.get('NESAMATE_API_BASE', 'https://nesamate.vercel.app/api').strip(),
@@ -1361,6 +1421,78 @@ def admin_set_config():
         return jsonify(ok=False, error='Tidak ada perubahan konfigurasi.'), 400
     res = _save_runtime_config(updates)
     return jsonify(ok=True, **res)
+
+
+@app.post('/api/admin/migrate-supabase')
+def admin_migrate_supabase():
+    """Verify a new Supabase project (pixora_config table), migrate all API configs, and connect to it."""
+    if not _is_authorized_admin_request():
+        return jsonify(ok=False, error='Akses khusus admin.'), 403
+    body = request.get_json(silent=True) or {}
+    expected_pin = os.environ.get('ADMIN_PIN', '').strip()
+    if expected_pin and str(body.get('pin', '')).strip() != expected_pin:
+        return jsonify(ok=False, error='PIN Admin salah.'), 403
+
+    new_url = (body.get('SUPABASE_URL') or '').strip().rstrip('/')
+    new_key = (body.get('SUPABASE_ANON_KEY') or '').strip()
+    if not new_url.startswith('https://') or not new_key:
+        return jsonify(ok=False, error='Isi SUPABASE_URL (https://...) dan SUPABASE_ANON_KEY terlebih dahulu.'), 400
+
+    # 1. Test connection & verify pixora_config table exists on the new Supabase
+    sb_url, sb_headers = _make_supabase_headers(new_url, new_key)
+    try:
+        test_resp = _get_http_session().get(
+            f'{sb_url}/rest/v1/pixora_config?id=eq.colab_api&select=id,config',
+            headers=sb_headers,
+            timeout=8,
+        )
+    except Exception as exc:
+        return jsonify(ok=False, error=f'Gagal menghubungi Supabase baru: {exc}'), 502
+
+    if not test_resp.ok:
+        detail = test_resp.text[:260]
+        if test_resp.status_code in (404, 400) or 'pixora_config' in detail or 'PGRST205' in detail:
+            return jsonify(
+                ok=False,
+                error='Tabel public.pixora_config belum dibuat di Supabase baru. Jalankan SQL create table pixora_config dulu di SQL Editor Supabase baru.',
+            ), 400
+        return jsonify(ok=False, error=f'Supabase baru menolak koneksi (HTTP {test_resp.status_code}): {detail}'), 502
+
+    # 2. Merge existing config on new Supabase (if any) + current active APIs + form values
+    current_cfg = _load_runtime_config()
+    updates = dict(current_cfg)
+    try:
+        rows = test_resp.json()
+        if isinstance(rows, list) and rows and isinstance(rows[0].get('config'), dict):
+            for k, v in rows[0]['config'].items():
+                if k in _ADMIN_ALLOWED_KEYS and v is not None and str(v).strip() and k not in updates:
+                    updates[k] = str(v).strip()
+    except Exception:
+        pass
+
+    for k in _ADMIN_ALLOWED_KEYS:
+        if body.get(k) is not None and str(body.get(k)).strip():
+            updates[k] = str(body.get(k)).strip()
+    updates['SUPABASE_URL'] = new_url
+    updates['SUPABASE_ANON_KEY'] = new_key
+
+    # 3. Save to new Supabase, pointer on old Supabase, local .env, and runtime memory
+    res = _save_runtime_config(updates)
+    if not res.get('saved_supabase'):
+        return jsonify(
+            ok=False,
+            error=f'Gagal menulis ke tabel pixora_config di Supabase baru ({res.get("supabase_error") or "cek RLS policy"}).',
+        ), 502
+
+    return jsonify(
+        ok=True,
+        migrated=True,
+        supabase_url=new_url,
+        saved_env=res.get('saved_env', False),
+        saved_supabase=True,
+        synced_keys=len(res.get('config') or {}),
+        config=res.get('config') or {},
+    )
 
 
 # ---------------------------------------------------------------------------

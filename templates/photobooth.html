@@ -562,6 +562,26 @@
           <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
           <input id="admin-music-folder" type="text" placeholder="1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC">
         </label>
+        <div class="admin-ai-config-box">
+          <div class="admin-field">
+            <span>MIGRASI DATABASE CONFIG SUPABASE <small>(tabel <code>pixora_config</code> &mdash; semua API otomatis pindah &amp; terhubung ke Supabase baru)</small></span>
+          </div>
+          <label class="admin-field">
+            <span>SUPABASE CONFIG URL (SUPABASE_URL)</span>
+            <input id="admin-sb-config-url" type="url" placeholder="https://xxxx.supabase.co">
+          </label>
+          <label class="admin-field">
+            <span>SUPABASE CONFIG ANON / PUBLISHABLE KEY (SUPABASE_ANON_KEY)</span>
+            <input id="admin-sb-config-key" type="text" placeholder="eyJhbGciOi... atau sb_publishable_...">
+          </label>
+          <div class="admin-health-row" style="margin-top: 4px;">
+            <div class="admin-health-info">
+              <span class="admin-health-label">STATUS MIGRASI SUPABASE</span>
+              <span class="admin-health-status" id="admin-sb-migrate-status">Siap dihubungkan</span>
+            </div>
+            <button class="admin-check-btn" id="admin-migrate-sb-btn" type="button">MIGRASI &amp; HUBUNGKAN</button>
+          </div>
+        </div>
         <label class="admin-field">
           <span>DATABASE LOGIN SUPABASE URL</span>
           <input id="admin-sb-auth-url" type="url" placeholder="https://xxxx.supabase.co">
@@ -650,6 +670,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='64') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='65') }}"></script>
 </body>
 </html>
