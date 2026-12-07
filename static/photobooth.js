@@ -2256,6 +2256,7 @@
     const musicFolderInput = document.getElementById('admin-music-folder');
     const sbConfigUrlInput = document.getElementById('admin-sb-config-url');
     const sbConfigKeyInput = document.getElementById('admin-sb-config-key');
+    const sbCopySqlBtn = document.getElementById('admin-copy-sql-btn');
     const sbMigrateBtn = document.getElementById('admin-migrate-sb-btn');
     const sbMigrateStatusEl = document.getElementById('admin-sb-migrate-status');
     const sbAuthUrlInput = document.getElementById('admin-sb-auth-url');
@@ -2447,6 +2448,87 @@
         },
       };
     }
+
+    sbCopySqlBtn?.addEventListener('click', async () => {
+      const { payload } = collectAdminPayload();
+      const esc = (v) => String(v || '').replace(/'/g, "''");
+      const sqlQuery = `create table if not exists public.pixora_config (
+  id text primary key,
+  config jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.set_pixora_config_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_pixora_config_updated_at on public.pixora_config;
+create trigger trg_pixora_config_updated_at
+before update on public.pixora_config
+for each row execute function public.set_pixora_config_updated_at();
+
+alter table public.pixora_config enable row level security;
+
+drop policy if exists "pixora_config_read_write" on public.pixora_config;
+create policy "pixora_config_read_write"
+  on public.pixora_config
+  for all
+  using (true)
+  with check (true);
+
+insert into public.pixora_config (id, config)
+values (
+  'colab_api',
+  jsonb_build_object(
+    'DEFAULT_AI_MODEL',       '${esc(payload.DEFAULT_AI_MODEL || 'qwen_bifrost')}',
+    'ENABLED_AI_MODELS',      '${esc(payload.ENABLED_AI_MODELS || 'qwen_bifrost,bonsai,qwen_colab')}',
+    'BIFROST_API_URL',        '${esc(payload.BIFROST_API_URL || 'https://bifrost.hcm-lab.id/v1/chat/completions')}',
+    'IMAGE_API_KEY',          '${esc(payload.IMAGE_API_KEY)}',
+    'QWEN_BIFROST_MODEL',     '${esc(payload.QWEN_BIFROST_MODEL || 'Qwen/Qwen-Image-2.1')}',
+    'BONSAI_IMAGE_MODEL',     '${esc(payload.BONSAI_IMAGE_MODEL || 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked')}',
+    'IMAGE_API_URL',          '${esc(payload.IMAGE_API_URL)}',
+    'IMAGE_HEALTH_URL',       '${esc(payload.IMAGE_HEALTH_URL)}',
+    'COLAB_IMAGE_MODEL',      '${esc(payload.COLAB_IMAGE_MODEL || 'addlabsviral/Qwen-Image-2.1-Turbo-4bit')}',
+    'GAS_WEBHOOK_URL',        '${esc(payload.GAS_WEBHOOK_URL)}',
+    'MUSIC_GDRIVE_FOLDER_ID', '${esc(payload.MUSIC_GDRIVE_FOLDER_ID)}',
+    'NESAMATE_API_BASE',      '${esc(payload.NESAMATE_API_BASE || 'https://nesamate.vercel.app/api')}',
+    'BONSAI_API_STEPS',       '${esc(payload.BONSAI_API_STEPS || '4')}',
+    'IMAGE_API_GRID_WIDTH',   '${esc(payload.IMAGE_API_GRID_WIDTH || '512')}',
+    'IMAGE_API_GRID_HEIGHT',  '${esc(payload.IMAGE_API_GRID_HEIGHT || '384')}',
+    'ELEVENLABS_ENABLED',     '${esc(payload.ELEVENLABS_ENABLED || 'true')}'
+  )
+)
+on conflict (id) do update
+set config = excluded.config,
+    updated_at = now();
+
+select id, config, updated_at from public.pixora_config where id = 'colab_api';`;
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(sqlQuery);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = sqlQuery;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const origLabel = sbCopySqlBtn.textContent;
+        sbCopySqlBtn.textContent = '✓ TERSALIN';
+        notify('Query SQL Supabase berhasil disalin! Tempel di SQL Editor Supabase baru.');
+        setTimeout(() => { sbCopySqlBtn.textContent = origLabel; }, 2200);
+      } catch (err) {
+        notify('Gagal menyalin query SQL: ' + err.message);
+      }
+    });
 
     sbMigrateBtn?.addEventListener('click', async () => {
       const newUrl = sbConfigUrlInput?.value.trim() || '';

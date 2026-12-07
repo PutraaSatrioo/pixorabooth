@@ -3184,6 +3184,21 @@ body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
   border-color: rgba(29, 60, 44, 0.28);
 }
 
+.admin-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.admin-section-head .admin-section-title {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 .admin-section-title {
   margin: 0 0 2px;
   padding-bottom: 8px;
