@@ -1314,7 +1314,7 @@
     if (isMobile) {
       document.body.dataset.mobileStep = 'result';
     }
-    if (isGuestMode) {
+    if (isGuestMode && isMobile) {
       if (btnDrive) btnDrive.hidden = false;
       if (btnIg) btnIg.hidden = false;
       if (btnDriveLabel) btnDriveLabel.textContent = 'QR GOOGLE DRIVE';
@@ -1325,8 +1325,7 @@
       if (btnIgLabel) btnIgLabel.textContent = 'BAGIKAN KE INSTAGRAM STORY';
     } else {
       if (btnIg) btnIg.hidden = true;
-      if (btnDrive) btnDrive.hidden = false;
-      if (btnDriveLabel) btnDriveLabel.textContent = 'SIMPAN KE GOOGLE DRIVE';
+      if (btnDrive) btnDrive.hidden = true;
     }
     document.getElementById('result-section').hidden = false;
     playSectionVoice('result');
@@ -2339,7 +2338,7 @@
         if (sbMigrateStatusEl) {
           if (cfg.supabase_configured && cfg.SUPABASE_URL) {
             sbMigrateStatusEl.className = 'admin-health-status is-ok';
-            sbMigrateStatusEl.textContent = `TERHUBUNG · ${cfg.SUPABASE_URL.replace(/^https?:\/\//, '')}`;
+            sbMigrateStatusEl.textContent = 'TERHUBUNG · ••••••••••••';
           } else {
             sbMigrateStatusEl.className = 'admin-health-status';
             sbMigrateStatusEl.textContent = 'Belum terhubung ke Supabase';
@@ -2427,6 +2426,26 @@
         statusEl.textContent = 'OFFLINE · Tidak terjangkau';
       }
     }
+
+    // Mask seluruh field API (bulat-bulat, tidak bisa disalin/cut/drag, tapi langsung ganti isi saat tempel baru)
+    modal.querySelectorAll('.admin-secret-input').forEach(inp => {
+      inp.addEventListener('copy', (e) => e.preventDefault());
+      inp.addEventListener('cut', (e) => e.preventDefault());
+      inp.addEventListener('dragstart', (e) => e.preventDefault());
+      inp.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && ['c', 'x'].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+        }
+      });
+      inp.addEventListener('paste', (e) => {
+        const text = (e.clipboardData || window.clipboardData)?.getData('text');
+        if (typeof text === 'string') {
+          e.preventDefault();
+          inp.value = text.trim();
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+    });
 
     // Auto-fill IMAGE_HEALTH_URL saat admin paste IMAGE_API_URL
     apiInput?.addEventListener('input', () => {

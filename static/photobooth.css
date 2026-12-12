@@ -3384,6 +3384,17 @@ body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
   box-shadow: 0 0 0 3px rgba(29, 60, 44, 0.14);
 }
 
+.admin-secret-input {
+  -webkit-text-security: disc;
+  letter-spacing: 0.14em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.admin-secret-input::placeholder {
+  letter-spacing: 0;
+}
+
 .admin-field-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3684,8 +3695,14 @@ body.is-mobile .ai-selector-bar {
 }
 
 .download-btn-drive,
-.download-btn-ig {
+.download-btn-ig,
+.download-btn-restart {
   height: 54px;
+}
+
+.download-btn-restart {
+  flex: 1 1 0;
+  width: 100%;
 }
 
 .result-actions {
