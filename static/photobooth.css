@@ -4807,3 +4807,185 @@ body.is-mobile .ai-selector-bar {
     transform: translate(-50%, 0);
   }
 }
+
+/* ========================================================================= */
+/* DESKTOP RESULT CARDS: Proportional Media, Zero Black Bars & Aligned QR    */
+/* ========================================================================= */
+
+.deliverable-download-btn {
+  border: none;
+  cursor: pointer;
+  width: 100%;
+}
+
+@media (min-width: 901px) {
+  .deliverables-grid {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 490px;
+    margin: auto 0;
+    overflow: hidden;
+  }
+
+  .deliverables-grid .deliverable-card {
+    flex: 1 1 260px;
+    max-width: 340px;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    padding: 12px;
+    background: var(--card-subtle);
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(21, 45, 32, 0.05);
+  }
+
+  /* Landscape 4:3 cards (GIF & MP4 Video) get generous width */
+  .deliverables-grid .deliverable-card--landscape {
+    flex: 1.35 1 320px;
+    max-width: 430px;
+    min-width: 220px;
+  }
+
+  /* Vertical 1:3 strip cards (Frame) stay slim and tailored */
+  .deliverables-grid .deliverable-card--strip {
+    flex: 0.8 1 226px;
+    max-width: 248px;
+    min-width: 212px;
+  }
+
+  /* Square 1:1 QR card matches height & bottom alignment cleanly */
+  .deliverables-grid .desktop-inline-qr-card {
+    flex: 0.92 1 240px;
+    max-width: 290px;
+    min-width: 200px;
+  }
+
+  .deliverables-grid .deliverable-media {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    margin-bottom: 10px;
+    background: transparent !important;
+    border-radius: 10px;
+    padding: 4px 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    container-type: size;
+  }
+
+  /* Exact 4:3 media box for GIF & MP4 — zero black letterboxing */
+  .deliverables-grid .deliverable-card--landscape .deliverable-media img,
+  .deliverables-grid .deliverable-card--landscape .deliverable-media video {
+    width: min(100cqw, calc(100cqh * 4 / 3));
+    height: min(100cqh, calc(100cqw * 3 / 4));
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #141a16;
+    box-shadow: 0 8px 22px rgba(21, 45, 32, 0.16);
+  }
+
+  /* Printed photobooth strip — zero black pillarboxing */
+  .deliverables-grid .deliverable-card--strip .deliverable-media img {
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 8px 22px rgba(21, 45, 32, 0.22);
+  }
+
+  /* Crisp centered 1:1 white tile for Google Drive QR */
+  .deliverables-grid .desktop-inline-qr-card .qr-inline-preview {
+    padding: 4px 2px;
+  }
+
+  .deliverables-grid .desktop-inline-qr-card .qr-inline-box {
+    width: min(100cqw, 100cqh, 248px);
+    height: min(100cqw, 100cqh, 248px);
+    background: #ffffff;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 22px rgba(21, 45, 32, 0.08);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .deliverables-grid .desktop-inline-qr-card:hover .qr-inline-box {
+    transform: translateY(-2px);
+    border-color: var(--forest);
+    box-shadow: 0 12px 26px rgba(21, 45, 32, 0.14);
+  }
+
+  .deliverables-grid .desktop-inline-qr-card .qr-inline-box img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  .deliverables-grid .deliverable-label {
+    flex: 0 0 auto;
+    min-height: 16px;
+    line-height: 1.3;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 8px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .deliverables-grid .deliverable-download-btn {
+    flex: 0 0 auto;
+    height: 36px;
+    font-size: 11px;
+    letter-spacing: 0.09em;
+  }
+}
+
+/* Mobile polish: avoid tall dark letterbox voids around landscape GIF/MP4 & frame */
+@media (max-width: 900px) {
+  .deliverables-grid .deliverable-media {
+    background: transparent !important;
+    min-height: 0 !important;
+    padding: 4px 0;
+  }
+
+  .deliverables-grid .deliverable-card--landscape .deliverable-media img,
+  .deliverables-grid .deliverable-card--landscape .deliverable-media video {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    height: auto;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #141a16;
+  }
+
+  .deliverables-grid .deliverable-card--strip .deliverable-media img {
+    width: auto;
+    max-width: 100%;
+    max-height: 400px;
+    margin: 0 auto;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(21, 45, 32, 0.18);
+  }
+}

@@ -582,11 +582,17 @@ def _nesamate_send_completed_event(nesamate_ctx, job_id, drive_url=None):
 
 def _encode_pil_data_url(image, quality=None):
     if quality is None:
-        quality = int(os.environ.get('IMAGE_API_JPEG_QUALITY', '82'))
+        quality = int(os.environ.get('IMAGE_API_JPEG_QUALITY', '92'))
     buffer = BytesIO()
     image.convert('RGB').save(buffer, format='JPEG', quality=quality, optimize=True)
     encoded = base64.b64encode(buffer.getvalue()).decode('ascii')
     return 'data:image/jpeg;base64,' + encoded
+
+
+def _enhance_portrait_detail(image):
+    """Apply gentle micro-contrast sharpening so distant faces stay crisp after stylization."""
+    rgb = image.convert('RGB')
+    return rgb.filter(ImageFilter.UnsharpMask(radius=1.15, percent=115, threshold=3))
 
 
 def _encode_image_data_url(path, max_dim=None, quality=None):
@@ -705,6 +711,7 @@ _ADMIN_ALLOWED_KEYS = (
     'SUPABASE_AUTH_ANON_KEY',
     'NESAMATE_API_BASE',
     'BONSAI_API_STEPS',
+    'IMAGE_API_MODE',
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
     'ELEVENLABS_ENABLED',
@@ -982,28 +989,30 @@ def _style_desc(style):
 
 
 def _generate_image_via_api(image_path, style, output_path, ai_model_key='bonsai', steps=None):
-    out_width = int(os.environ.get('IMAGE_API_WIDTH', '512'))
-    out_height = int(os.environ.get('IMAGE_API_HEIGHT', '384'))
+    out_width = int(os.environ.get('IMAGE_API_WIDTH', '1024'))
+    out_height = int(os.environ.get('IMAGE_API_HEIGHT', '768'))
     with Image.open(image_path) as src:
         source_data_url = _encode_pil_data_url(_cover_image(src, (out_width, out_height)))
     prompt = (
         'Transform this photograph into a vibrant {}. '
         'Repaint the entire image—including the subject, clothing, and background—with rich artistic brushwork, '
-        'color palette, and surface texture while strictly preserving the person\'s exact face, identity, pose, and composition.'
+        'color palette, and surface texture while strictly preserving the person\'s exact face, identity, pose, and composition. '
+        'Keep every person\'s facial features (eyes, eyebrows, nose, mouth, glasses, and expression) sharp, clear, and recognizable '
+        'even when subjects are small or far from the camera, with fine crisp details.'
     ).format(_style_desc(style))
     image_bytes = _call_image_api(prompt, source_data_url, out_width, out_height, ai_model_key=ai_model_key, steps=steps)
-    with open(output_path, 'wb') as output:
-        output.write(image_bytes)
+    with Image.open(BytesIO(image_bytes)) as rendered:
+        _enhance_portrait_detail(rendered).save(output_path, format='PNG')
 
 
 def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key='bonsai', steps=None):
-    """Combine up to 6 photos into a single 3x2 grid for 1 Bonsai render, then split back."""
+    """Combine up to 6 photos into a single 3x2 grid for 1 AI render, then split back."""
     count = len(image_paths)
     if count == 0 or count > 6:
         raise ValueError('Grid batch hanya mendukung 1 sampai 6 foto.')
 
-    grid_w = int(os.environ.get('IMAGE_API_GRID_WIDTH', '768'))
-    grid_h = int(os.environ.get('IMAGE_API_GRID_HEIGHT', '512'))
+    grid_w = int(os.environ.get('IMAGE_API_GRID_WIDTH', '1152'))
+    grid_h = int(os.environ.get('IMAGE_API_GRID_HEIGHT', '768'))
     cols = 3
     rows = 2 if count > 3 else 1
     pad = 8
@@ -1028,7 +1037,9 @@ def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key=
     prompt = (
         'Transform this 3x2 photo grid collage into a vibrant {} while strictly preserving every subject, '
         'person, face, pose, and white grid border of all {} panels. Repaint all {} photos with rich artistic '
-        'brushwork, colors, and surface textures without shifting or merging the panels.'
+        'brushwork, colors, and surface textures without shifting or merging the panels. '
+        'Keep every person\'s facial features (eyes, eyebrows, nose, mouth, glasses, and expression) sharp, clear, and '
+        'clearly recognizable even for smaller or distant subjects, with fine crisp details.'
     ).format(_style_desc(style), count, count)
 
     image_bytes = _call_image_api(prompt, source_data_url, grid_w, grid_h, ai_model_key=ai_model_key, steps=steps)
@@ -1040,7 +1051,7 @@ def _generate_batch_grid_via_api(image_paths, style, output_paths, ai_model_key=
     inset = 4
     for (x0, y0, x1, y1), output_path in zip(boxes, output_paths):
         crop_box = (x0 + inset, y0 + inset, max(x0 + inset + 1, x1 - inset), max(y0 + inset + 1, y1 - inset))
-        rendered_rgb.crop(crop_box).save(output_path, format='PNG')
+        _enhance_portrait_detail(rendered_rgb.crop(crop_box)).save(output_path, format='PNG')
 
 
 def _precompute_subject_masks(original_paths, selected_indices, frame_rel_path=None, style=None):
@@ -1080,7 +1091,7 @@ def _make_story_1080x1920(frame_img):
 def _make_outputs(job_path, original_paths, styled_paths, selected_indices, guest_name, style=None, precomputed_masks=None, frame_rel_path=None):
     # Show each original immediately before its stylized result, in capture order.
     gif_paths = [path for pair in zip(original_paths, styled_paths) for path in pair]
-    gif_frames = [_cover_image(Image.open(path), (480, 360)) for path in gif_paths]
+    gif_frames = [_cover_image(Image.open(path), (640, 480)) for path in gif_paths]
     gif_path = os.path.join(job_path, 'studio-sela-loop.gif')
     gif_frames[0].save(gif_path, save_all=True, append_images=gif_frames[1:],
                        duration=650, loop=0, optimize=True)
@@ -1399,8 +1410,9 @@ def admin_get_config():
         'SUPABASE_AUTH_ANON_KEY': (os.environ.get('SUPABASE_AUTH_ANON_KEY') or os.environ.get('SUPABASE_ANON_KEY') or '').strip(),
         'NESAMATE_API_BASE': os.environ.get('NESAMATE_API_BASE', 'https://nesamate.vercel.app/api').strip(),
         'BONSAI_API_STEPS': os.environ.get('BONSAI_API_STEPS', '4').strip(),
-        'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '512').strip(),
-        'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '384').strip(),
+        'IMAGE_API_MODE': os.environ.get('IMAGE_API_MODE', 'grid').strip().lower(),
+        'IMAGE_API_GRID_WIDTH': os.environ.get('IMAGE_API_GRID_WIDTH', '1152').strip(),
+        'IMAGE_API_GRID_HEIGHT': os.environ.get('IMAGE_API_GRID_HEIGHT', '768').strip(),
         'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),

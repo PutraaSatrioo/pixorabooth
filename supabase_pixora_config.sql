@@ -49,8 +49,9 @@ values (
     'GAS_WEBHOOK_URL',        'https://script.google.com/macros/s/AKfycbxZplDLZKWz9I0Feq4STTjzMzKOBGS58v-nIUxrr4FjsFNFgsZHDaiWCGZb5TPaOg_f/exec',
     'MUSIC_GDRIVE_FOLDER_ID', '1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC',
     'BONSAI_API_STEPS',       '4',
-    'IMAGE_API_GRID_WIDTH',   '512',
-    'IMAGE_API_GRID_HEIGHT',  '384'
+    'IMAGE_API_MODE',         'grid',
+    'IMAGE_API_GRID_WIDTH',   '1152',
+    'IMAGE_API_GRID_HEIGHT',  '768'
   )
 )
 on conflict (id) do update

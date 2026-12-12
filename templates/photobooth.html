@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='66') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='67') }}">
 </head>
 <body>
   <!-- Persistent background video element & macOS always-active camera keep-alive host -->
@@ -321,28 +321,28 @@
           </div>
         </div>
         <div class="deliverables-grid">
-          <article class="deliverable-card">
+          <article class="deliverable-card deliverable-card--landscape">
             <div class="deliverable-media gif-preview">
               <img id="gif-image" alt="GIF loop 10 frame">
             </div>
             <p class="deliverable-label">GIF ANIMASI &middot; BEFORE + AFTER</p>
             <a id="gif-download-btn" class="deliverable-download-btn" href="#" download="pixora-loop.gif" hidden>UNDUH GIF</a>
           </article>
-          <article class="deliverable-card" id="mp4-card" hidden>
+          <article class="deliverable-card deliverable-card--landscape" id="mp4-card" hidden>
             <div class="deliverable-media video-preview">
               <video id="mp4-video" controls playsinline loop preload="auto"></video>
             </div>
             <p class="deliverable-label">VIDEO MP4 &middot; 15 DETIK + MUSIK</p>
             <a id="mp4-download-btn" class="deliverable-download-btn" href="#" download="pixora-musik-15s.mp4" hidden>UNDUH VIDEO MP4</a>
           </article>
-          <article class="deliverable-card">
+          <article class="deliverable-card deliverable-card--strip">
             <div class="deliverable-media frame-preview">
               <img id="frame-image" alt="Frame dengan background">
             </div>
             <p class="deliverable-label">FRAME &middot; DENGAN BACKGROUND</p>
             <a id="frame-download-btn" class="deliverable-download-btn" href="#" download="pixora-frame.jpg" hidden>UNDUH FRAME</a>
           </article>
-          <article class="deliverable-card">
+          <article class="deliverable-card deliverable-card--strip">
             <div class="deliverable-media frame-preview">
               <img id="frame-nobg-image" alt="Frame dengan background tema">
             </div>
@@ -351,13 +351,16 @@
           </article>
           <article class="deliverable-card desktop-inline-qr-card" id="desktop-inline-qr-card" hidden>
             <div class="deliverable-media qr-inline-preview">
-              <div class="qr-inline-loading" id="desktop-inline-qr-loading">
-                <span>Menyiapkan QR Drive...</span>
+              <div class="qr-inline-box">
+                <div class="qr-inline-loading" id="desktop-inline-qr-loading">
+                  <span>Menyiapkan QR Drive...</span>
+                </div>
+                <img id="desktop-inline-qr-img" alt="QR Code Google Drive" hidden>
+                <p class="qr-inline-error" id="desktop-inline-qr-error" hidden></p>
               </div>
-              <img id="desktop-inline-qr-img" alt="QR Code Google Drive" hidden>
-              <p class="qr-inline-error" id="desktop-inline-qr-error" hidden></p>
             </div>
             <p class="deliverable-label">SCAN QR &middot; GOOGLE DRIVE</p>
+            <button id="desktop-inline-qr-btn" class="deliverable-download-btn qr-zoom-btn" type="button">PERBESAR QR</button>
           </article>
         </div>
 
@@ -561,6 +564,13 @@
               <span>MODEL GOOGLE COLAB</span>
               <input id="admin-colab-model" type="text" placeholder="addlabsviral/Qwen-Image-2.1-Turbo-4bit">
             </label>
+            <label class="admin-field">
+              <span>MODE RENDER AI <small>(pilih Per Foto jika orang sering berdiri jauh)</small></span>
+              <select id="admin-render-mode" class="admin-select">
+                <option value="grid">Grid HD (Cepat &middot; 1x Render 5 Foto)</option>
+                <option value="single">Ultra Detail Per Foto (5x Render &middot; Paling Tajam untuk Jarak Jauh)</option>
+              </select>
+            </label>
             <div class="admin-field-row">
               <label class="admin-field">
                 <span>DEFAULT STEP (2–4)</span>
@@ -568,11 +578,11 @@
               </label>
               <label class="admin-field">
                 <span>GRID WIDTH</span>
-                <input id="admin-grid-w" type="number" min="256" max="1536" step="16" value="512">
+                <input id="admin-grid-w" type="number" min="256" max="2048" step="16" value="1152">
               </label>
               <label class="admin-field">
                 <span>GRID HEIGHT</span>
-                <input id="admin-grid-h" type="number" min="256" max="1536" step="16" value="384">
+                <input id="admin-grid-h" type="number" min="256" max="2048" step="16" value="768">
               </label>
             </div>
             <div class="admin-toggle-box">
@@ -693,6 +703,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='67') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='68') }}"></script>
 </body>
 </html>

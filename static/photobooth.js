@@ -610,7 +610,7 @@
         ? { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }
         : isMac
           ? { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } }
-          : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+          : { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
       cameraStream = await navigator.mediaDevices.getUserMedia({
         video: videoConstraints,
         audio: false
@@ -949,17 +949,17 @@
         }
         countdown.hidden = true;
 
-        // Snap photo from video feed (cap resolution on mobile/serverless to keep upload fast & under 4.5MB)
+        // Snap photo from video feed (keep higher detail on desktop; cap resolution on mobile/serverless to stay under 4.5MB)
         const srcW = video.videoWidth || (isMobile ? 960 : 1280);
         const srcH = video.videoHeight || 720;
-        const maxCaptureW = isMobile ? 960 : 1280;
+        const maxCaptureW = isMobile ? 960 : 1600;
         const scale = srcW > maxCaptureW ? maxCaptureW / srcW : 1;
         canvas.width = Math.round(srcW * scale);
         canvas.height = Math.round(srcH * scale);
         const ctx = canvas.getContext('2d');
         ctx.setTransform(-1, 0, 0, 1, canvas.width, 0); // mirror horizontally
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const jpegQuality = isMobile ? 0.86 : 0.92;
+        const jpegQuality = isMobile ? 0.88 : 0.94;
         const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', jpegQuality));
         if (!blob) throw new Error('Gagal mengambil frame foto.');
 
@@ -2294,6 +2294,7 @@
     const sbAuthKeyInput = document.getElementById('admin-sb-auth-key');
     const nesamateUrlInput = document.getElementById('admin-nesamate-url');
     const elEnabledCb = document.getElementById('admin-elevenlabs-enabled');
+    const renderModeSelect = document.getElementById('admin-render-mode');
     const stepsInput = document.getElementById('admin-steps');
     const gridWInput = document.getElementById('admin-grid-w');
     const gridHInput = document.getElementById('admin-grid-h');
@@ -2348,9 +2349,10 @@
         if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
         if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
         if (elEnabledCb) elEnabledCb.checked = (cfg.ELEVENLABS_ENABLED || 'true') !== 'false';
+        if (renderModeSelect) renderModeSelect.value = (cfg.IMAGE_API_MODE || 'grid').toLowerCase() === 'single' ? 'single' : 'grid';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
-        if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '512';
-        if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '384';
+        if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '1152';
+        if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '768';
         if (pinWrap) pinWrap.hidden = !cfg.pin_required;
         if (noteEl) {
           if (!cfg.is_vercel) {
@@ -2472,9 +2474,10 @@
           SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
           NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
           ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
+          IMAGE_API_MODE: renderModeSelect?.value || 'grid',
           BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
-          IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '512',
-          IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '384',
+          IMAGE_API_GRID_WIDTH: gridWInput?.value.trim() || '1152',
+          IMAGE_API_GRID_HEIGHT: gridHInput?.value.trim() || '768',
           pin: pinInput?.value.trim() || '',
         },
       };
@@ -2528,8 +2531,9 @@ values (
     'MUSIC_GDRIVE_FOLDER_ID', '${esc(payload.MUSIC_GDRIVE_FOLDER_ID)}',
     'NESAMATE_API_BASE',      '${esc(payload.NESAMATE_API_BASE || 'https://nesamate.vercel.app/api')}',
     'BONSAI_API_STEPS',       '${esc(payload.BONSAI_API_STEPS || '4')}',
-    'IMAGE_API_GRID_WIDTH',   '${esc(payload.IMAGE_API_GRID_WIDTH || '512')}',
-    'IMAGE_API_GRID_HEIGHT',  '${esc(payload.IMAGE_API_GRID_HEIGHT || '384')}',
+    'IMAGE_API_MODE',         '${esc(payload.IMAGE_API_MODE || 'grid')}',
+    'IMAGE_API_GRID_WIDTH',   '${esc(payload.IMAGE_API_GRID_WIDTH || '1152')}',
+    'IMAGE_API_GRID_HEIGHT',  '${esc(payload.IMAGE_API_GRID_HEIGHT || '768')}',
     'ELEVENLABS_ENABLED',     '${esc(payload.ELEVENLABS_ENABLED || 'true')}'
   )
 )
