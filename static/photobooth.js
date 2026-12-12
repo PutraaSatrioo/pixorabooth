@@ -497,6 +497,16 @@
   }
 
   const STATIC_VOICE_SECTIONS = new Set(['welcome', 'style', 'picker', 'processing', 'result']);
+  const VOICE_PLAYBACK_RATE = 0.85;
+
+  function applyVoicePlaybackRate(audio) {
+    if (!audio) return;
+    if ('preservesPitch' in audio) audio.preservesPitch = true;
+    if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+    if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+    audio.defaultPlaybackRate = VOICE_PLAYBACK_RATE;
+    audio.playbackRate = VOICE_PLAYBACK_RATE;
+  }
 
   function playSectionVoice(section) {
     if (!section || !voiceGuideReady || voiceUserMuted || !STATIC_VOICE_SECTIONS.has(section)) return;
@@ -504,6 +514,9 @@
     try {
       const fileName = isMobile ? `mobile_${section}.mp3` : `${section}.mp3`;
       const audio = new Audio(`/static/audio/${fileName}?v=2`);
+      applyVoicePlaybackRate(audio);
+      audio.addEventListener('loadedmetadata', () => applyVoicePlaybackRate(audio));
+      audio.addEventListener('play', () => applyVoicePlaybackRate(audio));
       activeTtsAudio = audio;
       audio.play().catch((err) => {
         if (err && err.name === 'NotAllowedError') {
@@ -909,7 +922,17 @@
     video.hidden = !cameraStream;
 
     if (!isMobile) {
+      isPinching = false;
+      if (handCursor) {
+        handCursor.style.display = 'none';
+        handCursor.classList.remove('pinching');
+      }
+      document.body.classList.remove('hand-control-active');
+      if (handPill) handPill.classList.remove('pinching');
       notify(`Gaya ${activeStyleName} dipilih! Bersiap di depan kamera...`);
+      await new Promise(r => setTimeout(r, 150));
+      document.body.classList.add('desktop-capture-fullscreen');
+      await new Promise(r => setTimeout(r, 580));
     }
 
     try {
@@ -919,6 +942,9 @@
         for (const num of ['3', '2', '1']) {
           countdown.textContent = num;
           countdown.hidden = false;
+          countdown.style.animation = 'none';
+          void countdown.offsetWidth;
+          countdown.style.animation = '';
           await new Promise(r => setTimeout(r, 1000));
         }
         countdown.hidden = true;
@@ -961,6 +987,8 @@
     } finally {
       captureSequenceActive = false;
       countdown.hidden = true;
+      document.body.classList.remove('desktop-capture-fullscreen');
+      document.querySelectorAll('.style-card.style-popping').forEach(c => c.classList.remove('style-popping'));
       const camColumn = document.getElementById('camera-column');
       if (camColumn) camColumn.classList.remove('mobile-capture-fullscreen', 'mobile-manual-fullscreen');
     }
@@ -974,6 +1002,7 @@
       parkCameraInKeepAlive();
     }
     document.querySelector('.booth-grid').hidden = true;
+    document.body.classList.remove('desktop-capture-fullscreen');
     const picker = document.getElementById('capture-picker');
     picker.hidden = false;
     renderCapturePicker();
@@ -1728,6 +1757,7 @@
     document.getElementById('result-section').hidden = true;
     document.getElementById('capture-picker').hidden = true;
     if (qrModal) qrModal.hidden = true;
+    document.body.classList.remove('desktop-capture-fullscreen');
     document.querySelector('.booth-grid').hidden = false;
 
     // Reset styles selection
@@ -1931,6 +1961,7 @@
     document.getElementById('result-section').hidden = true;
     document.getElementById('capture-picker').hidden = true;
     if (qrModal) qrModal.hidden = true;
+    document.body.classList.remove('desktop-capture-fullscreen');
     document.querySelector('.booth-grid').hidden = false;
 
     document.querySelectorAll('.style-card').forEach(c => {

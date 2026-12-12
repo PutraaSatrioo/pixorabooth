@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='65') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='66') }}">
 </head>
 <body>
   <!-- Persistent background video element & macOS always-active camera keep-alive host -->
@@ -693,6 +693,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='66') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='67') }}"></script>
 </body>
 </html>

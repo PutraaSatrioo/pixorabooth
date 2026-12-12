@@ -1537,7 +1537,7 @@ def api_elevenlabs_tts():
     if not text:
         text = _TTS_SECTION_PROMPTS.get(section) or 'Halo! Suara ElevenLabs Pixora sudah aktif dan siap digunakan!'
 
-    cache_key = hashlib.md5(f'{voice_id}|{model_id}|1.12|{text}'.encode('utf-8')).hexdigest()
+    cache_key = hashlib.md5(f'{voice_id}|{model_id}|0.95|{text}'.encode('utf-8')).hexdigest()
     if not is_admin_test:
         cached = _TTS_MEM_CACHE.get(cache_key)
         if cached:
@@ -1566,7 +1566,7 @@ def api_elevenlabs_tts():
             'stability': 0.42,
             'similarity_boost': 0.78,
             'style': 0.35,
-            'speed': 1.12,
+            'speed': 0.95,
         },
     }
     try:
