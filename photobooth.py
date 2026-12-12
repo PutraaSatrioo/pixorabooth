@@ -31,7 +31,7 @@ def _load_local_env():
     env_path = os.path.join(ROOT, '.env')
     if not os.path.isfile(env_path):
         return
-    with open(env_path, encoding='utf-8') as env_file:
+    with open(env_path, encoding='utf-8-sig') as env_file:
         for line in env_file:
             line = line.strip()
             if not line or line.startswith('#') or '=' not in line:
@@ -446,6 +446,33 @@ def _get_http_session():
 _NESAMATE_BOOTSTRAP_CACHE = {}
 _NESAMATE_BOOTSTRAP_AT = 0.0
 _NESAMATE_BOOTSTRAP_LOCK = threading.Lock()
+_NESAMATE_BOOTSTRAP_TTL = max(10, int(os.environ.get('NESAMATE_BOOTSTRAP_TTL', '45')))
+_NESAMATE_CONFIG_KEYS = (
+    'PHOTOBOOTH_ENGINE',
+    'DEFAULT_AI_MODEL',
+    'ENABLED_AI_MODELS',
+    'BIFROST_API_URL',
+    'IMAGE_API_KEY',
+    'QWEN_BIFROST_MODEL',
+    'BONSAI_IMAGE_MODEL',
+    'IMAGE_HEALTH_URL',
+    'IMAGE_API_URL',
+    'COLAB_IMAGE_MODEL',
+    'BONSAI_API_STEPS',
+    'IMAGE_API_MODE',
+    'IMAGE_API_GRID_WIDTH',
+    'IMAGE_API_GRID_HEIGHT',
+    'GAS_WEBHOOK_URL',
+    'MUSIC_VIDEO_ENABLED',
+    'MUSIC_GDRIVE_FOLDER_ID',
+    'ADMIN_EMAILS',
+    'ADMIN_PIN',
+    'ELEVENLABS_ENABLED',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_AUTH_URL',
+    'SUPABASE_AUTH_ANON_KEY',
+)
 
 
 def _nesamate_config():
@@ -458,11 +485,12 @@ def _nesamate_config():
 
 
 def _nesamate_fetch_bootstrap(force=False):
-    """Fetch latest supabase_url & supabase_anon_key from NesaMate GET /api/pos/bootstrap (server-side)."""
+    """Fetch centralized Supabase & Pixora config from NesaMate GET /api/pos/bootstrap (TTL cached)."""
     global _NESAMATE_BOOTSTRAP_CACHE, _NESAMATE_BOOTSTRAP_AT
     now = time.time()
+    ttl = max(10, int(os.environ.get('NESAMATE_BOOTSTRAP_TTL', str(_NESAMATE_BOOTSTRAP_TTL))))
     with _NESAMATE_BOOTSTRAP_LOCK:
-        if not force and _NESAMATE_BOOTSTRAP_CACHE and (now - _NESAMATE_BOOTSTRAP_AT) < 60:
+        if not force and _NESAMATE_BOOTSTRAP_CACHE and (now - _NESAMATE_BOOTSTRAP_AT) < ttl:
             return dict(_NESAMATE_BOOTSTRAP_CACHE)
         api_base, pos_key = _nesamate_config()
         if not pos_key:
@@ -471,18 +499,42 @@ def _nesamate_fetch_bootstrap(force=False):
             resp = _get_http_session().get(
                 f'{api_base}/pos/bootstrap',
                 headers={'x-pos-key': pos_key},
-                timeout=6,
+                timeout=8,
             )
             if resp.ok and resp.content:
                 data = resp.json()
                 if isinstance(data, dict):
-                    sb_url = (data.get('supabase_url') or '').strip()
-                    sb_key = (data.get('supabase_anon_key') or '').strip()
-                    if sb_url and sb_key:
+                    raw_cfg = data.get('config') if isinstance(data.get('config'), dict) else {}
+                    parsed_cfg = {}
+                    for k, v in raw_cfg.items():
+                        key = str(k).strip()
+                        if key not in _NESAMATE_CONFIG_KEYS or v is None:
+                            continue
+                        val = str(v).strip()
+                        if val or key == 'ADMIN_PIN':
+                            parsed_cfg[key] = val
+
+                    sb_url = (
+                        data.get('supabase_url')
+                        or parsed_cfg.get('SUPABASE_URL')
+                        or ''
+                    ).strip().rstrip('/')
+                    sb_key = (
+                        data.get('supabase_anon_key')
+                        or parsed_cfg.get('SUPABASE_ANON_KEY')
+                        or ''
+                    ).strip()
+                    if sb_url:
+                        parsed_cfg['SUPABASE_URL'] = sb_url
+                    if sb_key:
+                        parsed_cfg['SUPABASE_ANON_KEY'] = sb_key
+
+                    if parsed_cfg or (sb_url and sb_key):
                         _NESAMATE_BOOTSTRAP_CACHE = {
                             'supabase_url': sb_url,
                             'supabase_anon_key': sb_key,
                             'post_id': data.get('post_id'),
+                            'config': parsed_cfg,
                             'synced': True,
                         }
                         _NESAMATE_BOOTSTRAP_AT = now
@@ -694,6 +746,7 @@ _RUNTIME_CFG_CACHE = {}
 _RUNTIME_CFG_FETCHED_AT = 0.0
 _RUNTIME_CFG_FILE = '/tmp/pixora_runtime_config.json' if os.environ.get('VERCEL') else os.path.join(ROOT, '.runtime_config.json')
 _ADMIN_ALLOWED_KEYS = (
+    'PHOTOBOOTH_ENGINE',
     'DEFAULT_AI_MODEL',
     'ENABLED_AI_MODELS',
     'BIFROST_API_URL',
@@ -704,6 +757,7 @@ _ADMIN_ALLOWED_KEYS = (
     'IMAGE_API_URL',
     'COLAB_IMAGE_MODEL',
     'GAS_WEBHOOK_URL',
+    'MUSIC_VIDEO_ENABLED',
     'MUSIC_GDRIVE_FOLDER_ID',
     'SUPABASE_URL',
     'SUPABASE_ANON_KEY',
@@ -714,6 +768,8 @@ _ADMIN_ALLOWED_KEYS = (
     'IMAGE_API_MODE',
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
+    'ADMIN_EMAILS',
+    'ADMIN_PIN',
     'ELEVENLABS_ENABLED',
 )
 
@@ -769,11 +825,12 @@ def _upsert_supabase_config_row(sb_url, sb_headers, cfg_dict):
 
 
 def _load_runtime_config(force=False):
-    """Load runtime API overrides from Supabase (if configured) or local /tmp JSON."""
+    """Load centralized config from NesaMate /api/pos/bootstrap (TTL 45s), with Supabase/local/.env fallback."""
     global _RUNTIME_CFG_CACHE, _RUNTIME_CFG_FETCHED_AT
     now = time.time()
+    ttl = max(10, int(os.environ.get('NESAMATE_BOOTSTRAP_TTL', str(_NESAMATE_BOOTSTRAP_TTL))))
     with _RUNTIME_CFG_LOCK:
-        if not force and (now - _RUNTIME_CFG_FETCHED_AT) < 15:
+        if not force and _RUNTIME_CFG_FETCHED_AT and (now - _RUNTIME_CFG_FETCHED_AT) < ttl:
             return dict(_RUNTIME_CFG_CACHE)
 
         merged = {}
@@ -786,11 +843,23 @@ def _load_runtime_config(force=False):
             except Exception:
                 pass
 
-        # Apply migrated Supabase credentials from local runtime file first if present
-        if merged.get('SUPABASE_URL') and merged.get('SUPABASE_ANON_KEY'):
+        # 1. Fetch centralized config + Supabase credentials from NesaMate /api/pos/bootstrap
+        bootstrap = _nesamate_fetch_bootstrap(force=force)
+        nesa_cfg = dict(bootstrap.get('config') or {}) if isinstance(bootstrap, dict) else {}
+        if bootstrap.get('supabase_url'):
+            nesa_cfg['SUPABASE_URL'] = bootstrap['supabase_url']
+        if bootstrap.get('supabase_anon_key'):
+            nesa_cfg['SUPABASE_ANON_KEY'] = bootstrap['supabase_anon_key']
+
+        # Apply Supabase credentials from NesaMate (or local fallback) so optional pixora_config lookup works
+        if nesa_cfg.get('SUPABASE_URL') and nesa_cfg.get('SUPABASE_ANON_KEY'):
+            os.environ['SUPABASE_URL'] = nesa_cfg['SUPABASE_URL']
+            os.environ['SUPABASE_ANON_KEY'] = nesa_cfg['SUPABASE_ANON_KEY']
+        elif merged.get('SUPABASE_URL') and merged.get('SUPABASE_ANON_KEY'):
             os.environ['SUPABASE_URL'] = merged['SUPABASE_URL']
             os.environ['SUPABASE_ANON_KEY'] = merged['SUPABASE_ANON_KEY']
 
+        # 2. Optional Supabase pixora_config fallback (only fills keys not overridden by NesaMate /setup.html)
         sb_url, sb_headers = _supabase_rest_headers()
         if sb_url and sb_headers:
             try:
@@ -803,7 +872,7 @@ def _load_runtime_config(force=False):
                     # Follow 1-hop migration pointer if old Supabase points to a newer Supabase project
                     next_url = str(cfg_row.get('SUPABASE_URL') or '').strip().rstrip('/')
                     next_key = str(cfg_row.get('SUPABASE_ANON_KEY') or '').strip()
-                    if next_url and next_key and next_url != sb_url:
+                    if next_url and next_key and next_url != sb_url and not bootstrap.get('supabase_url'):
                         hop_url, hop_headers = _make_supabase_headers(next_url, next_key)
                         hop_row = _fetch_supabase_config_row(hop_url, hop_headers)
                         if isinstance(hop_row, dict):
@@ -815,8 +884,19 @@ def _load_runtime_config(force=False):
             except Exception:
                 pass
 
+        # 3. NesaMate bootstrap config takes highest precedence so changes in /setup.html apply immediately
+        for k, v in nesa_cfg.items():
+            if k in _ADMIN_ALLOWED_KEYS and (v or k == 'ADMIN_PIN'):
+                merged[k] = v
+
+        # Auto-derive IMAGE_HEALTH_URL from IMAGE_API_URL if NesaMate only set IMAGE_API_URL
+        if nesa_cfg.get('IMAGE_API_URL') and not nesa_cfg.get('IMAGE_HEALTH_URL'):
+            first_api = nesa_cfg['IMAGE_API_URL'].split(',')[0].strip()
+            if '/v1/chat/completions' in first_api:
+                merged['IMAGE_HEALTH_URL'] = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
+
         for k, v in merged.items():
-            if v:
+            if v or k == 'ADMIN_PIN':
                 os.environ[k] = v
         _RUNTIME_CFG_CACHE = merged
         _RUNTIME_CFG_FETCHED_AT = now
@@ -1188,6 +1268,7 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
 
 
 def run_job(job_id, image_paths, selected_indices, style, guest_name, guest_email=None, ai_model_key='bonsai', steps=None, nesamate_ctx=None, frame_rel_path=None):
+    _load_runtime_config()
     job_path = os.path.join(JOB_DIR, job_id)
     processed_dir = os.path.join(job_path, 'processed')
     os.makedirs(processed_dir, exist_ok=True)
@@ -1336,6 +1417,7 @@ def _allowed_admin_emails():
 
 
 def _is_authorized_admin_request():
+    _load_runtime_config()
     allowed = _allowed_admin_emails()
     if not allowed:
         return True
@@ -1377,11 +1459,13 @@ def index():
 
 @app.get('/api/nesamate/bootstrap')
 def nesamate_bootstrap_proxy():
-    data = _nesamate_fetch_bootstrap(force=True)
+    _load_runtime_config(force=True)
+    data = _nesamate_fetch_bootstrap()
     return jsonify({
         'synced': bool(data.get('synced')),
         'supabase_url': data.get('supabase_url', ''),
         'supabase_anon_key': data.get('supabase_anon_key', ''),
+        'config_keys': sorted(list((data.get('config') or {}).keys())),
     })
 
 
@@ -1393,6 +1477,7 @@ def admin_get_config():
     sb_url, _ = _supabase_rest_headers()
     default_ai_model, enabled_ai_models = _get_ai_visibility_config()
     return jsonify({
+        'PHOTOBOOTH_ENGINE': os.environ.get('PHOTOBOOTH_ENGINE', 'qwen').strip().lower(),
         'DEFAULT_AI_MODEL': default_ai_model,
         'ENABLED_AI_MODELS': ','.join(enabled_ai_models),
         'BIFROST_API_URL': os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip(),
@@ -1403,6 +1488,7 @@ def admin_get_config():
         'IMAGE_API_URL': os.environ.get('IMAGE_API_URL', '').strip(),
         'COLAB_IMAGE_MODEL': os.environ.get('COLAB_IMAGE_MODEL', 'addlabsviral/Qwen-Image-2.1-Turbo-4bit').strip(),
         'GAS_WEBHOOK_URL': os.environ.get('GAS_WEBHOOK_URL', '').strip(),
+        'MUSIC_VIDEO_ENABLED': os.environ.get('MUSIC_VIDEO_ENABLED', 'true').strip().lower(),
         'MUSIC_GDRIVE_FOLDER_ID': os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '').strip(),
         'SUPABASE_URL': os.environ.get('SUPABASE_URL', '').strip(),
         'SUPABASE_ANON_KEY': os.environ.get('SUPABASE_ANON_KEY', '').strip(),
@@ -1416,6 +1502,7 @@ def admin_get_config():
         'ELEVENLABS_ENABLED': os.environ.get('ELEVENLABS_ENABLED', 'true').strip().lower(),
         'is_vercel': bool(os.environ.get('VERCEL')),
         'supabase_configured': bool(sb_url),
+        'nesamate_synced': bool(_NESAMATE_BOOTSTRAP_CACHE.get('synced')),
         'pin_required': bool(os.environ.get('ADMIN_PIN', '').strip()),
     })
 
@@ -1981,8 +2068,9 @@ def result_image(job_id, filename):
 
 
 def warmup_models():
-    """Prepare NST and background removal without using the local GPU."""
+    """Sync centralized NesaMate bootstrap config and prepare optional local models without using GPU."""
     try:
+        _load_runtime_config(force=True)
         if os.environ.get('PHOTOBOOTH_ENGINE', 'qwen').strip().lower() == 'gatys_cpu':
             import torch
             import neural_style_transfer as nst
@@ -1992,6 +2080,13 @@ def warmup_models():
         print('[*] Models ready; local GPU is not used by photobooth.')
     except Exception as err:
         print(f"[*] Pre-warm notice: {err}")
+
+
+# Sinkronkan konfigurasi terpusat NesaMate saat startup (non-fatal jika offline)
+try:
+    _load_runtime_config(force=True)
+except Exception as _boot_exc:
+    print(f'[NesaMate] Startup bootstrap notice: {_boot_exc}')
 
 
 if __name__ == '__main__':
