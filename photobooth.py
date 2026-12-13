@@ -955,6 +955,11 @@ _ADMIN_ALLOWED_KEYS = (
 )
 
 
+_AI_TOGGLE_KEYS = ('DEFAULT_AI_MODEL', 'ENABLED_AI_MODELS')
+_DEFAULT_AI_PREFS_SUPABASE_URL = 'https://sxterbglnymmgonxobpk.supabase.co'
+_DEFAULT_AI_PREFS_SUPABASE_ANON_KEY = 'sb_publishable_wLniC2clRroB89e4lxQrJg_BBbHX-NC'
+
+
 def _make_supabase_headers(sb_url, sb_key):
     clean_url = (sb_url or '').strip().rstrip('/')
     clean_key = (sb_key or '').strip()
@@ -965,6 +970,13 @@ def _make_supabase_headers(sb_url, sb_key):
         'Authorization': f'Bearer {clean_key}',
         'Content-Type': 'application/json',
     }
+
+
+def _ai_prefs_supabase_headers():
+    """Dedicated Supabase (user's previous pixora_config DB) specifically for DEFAULT_AI_MODEL & ENABLED_AI_MODELS."""
+    sb_url = (os.environ.get('PIXORA_AI_SUPABASE_URL') or _DEFAULT_AI_PREFS_SUPABASE_URL).strip().rstrip('/')
+    sb_key = (os.environ.get('PIXORA_AI_SUPABASE_ANON_KEY') or _DEFAULT_AI_PREFS_SUPABASE_ANON_KEY).strip()
+    return _make_supabase_headers(sb_url, sb_key)
 
 
 def _supabase_rest_headers():
@@ -1065,10 +1077,24 @@ def _load_runtime_config(force=False):
             except Exception:
                 pass
 
-        # 3. NesaMate bootstrap config takes highest precedence so changes in /setup.html apply immediately
+        # 3. NesaMate bootstrap config takes highest precedence for all general APIs (/setup.html)
         for k, v in nesa_cfg.items():
-            if k in _ADMIN_ALLOWED_KEYS and (v or k == 'ADMIN_PIN'):
+            if k in _ADMIN_ALLOWED_KEYS and k not in _AI_TOGGLE_KEYS and (v or k == 'ADMIN_PIN'):
                 merged[k] = v
+
+        # 4. Khusus pilihan AI default & nyala/mati AI (DEFAULT_AI_MODEL, ENABLED_AI_MODELS):
+        #    diambil langsung dari Supabase pixora_config milik user agar tidak tertimpa bootstrap NesaMate
+        ai_sb_url, ai_sb_headers = _ai_prefs_supabase_headers()
+        if ai_sb_url and ai_sb_headers:
+            try:
+                ai_row = _fetch_supabase_config_row(ai_sb_url, ai_sb_headers)
+                if isinstance(ai_row, dict):
+                    for k in _AI_TOGGLE_KEYS:
+                        val = ai_row.get(k)
+                        if val is not None and str(val).strip():
+                            merged[k] = str(val).strip()
+            except Exception as exc:
+                print(f'[AI Prefs Supabase] Notice: {exc}')
 
         # Auto-derive IMAGE_HEALTH_URL from IMAGE_API_URL if NesaMate only set IMAGE_API_URL
         if nesa_cfg.get('IMAGE_API_URL') and not nesa_cfg.get('IMAGE_HEALTH_URL'):
@@ -1149,12 +1175,30 @@ def _save_runtime_config(updates):
 
     saved_supabase = False
     supabase_error = None
-    sb_url, sb_headers = _supabase_rest_headers()
-    if sb_url and sb_headers:
+    # Simpan pilihan AI default & toggle AI (DEFAULT_AI_MODEL, ENABLED_AI_MODELS) ke Supabase pixora_config user
+    ai_sb_url, ai_sb_headers = _ai_prefs_supabase_headers()
+    if ai_sb_url and ai_sb_headers:
         try:
-            saved_supabase, supabase_error = _upsert_supabase_config_row(sb_url, sb_headers, merged)
+            existing_ai_row = _fetch_supabase_config_row(ai_sb_url, ai_sb_headers) or {}
+            ai_payload = dict(existing_ai_row) if isinstance(existing_ai_row, dict) else {}
+            for k in _AI_TOGGLE_KEYS:
+                if k in merged and merged[k]:
+                    ai_payload[k] = merged[k]
+            saved_supabase, supabase_error = _upsert_supabase_config_row(ai_sb_url, ai_sb_headers, ai_payload)
         except Exception as exc:
             supabase_error = str(exc)
+
+    sb_url, sb_headers = _supabase_rest_headers()
+    if sb_url and sb_headers and sb_url != ai_sb_url:
+        try:
+            ok_other, err_other = _upsert_supabase_config_row(sb_url, sb_headers, merged)
+            if ok_other:
+                saved_supabase = True
+            elif not saved_supabase:
+                supabase_error = err_other
+        except Exception as exc:
+            if not saved_supabase:
+                supabase_error = str(exc)
 
     # If migrating to a new Supabase, also write a pointer in the old Supabase so cold-start instances redirect
     if saved_supabase and old_sb_url and old_sb_headers and sb_url and old_sb_url != sb_url:
@@ -1901,22 +1945,91 @@ def _friendly_health_error(exc):
     return msg[:90]
 
 
+def _match_lab_model(requested_model, active_models):
+    """Match a configured model ID against Bifrost /v1/models list (tolerant of vllm/ or vllm-omni/ prefixes)."""
+    req = (requested_model or '').strip().lower()
+    if not req or not active_models:
+        return None
+    req_tail = req.split('/')[-1]
+    req_no_prefix = re.sub(r'^(vllm-omni[^/]*|vllm|openai|bifrost)/', '', req)
+    for m in active_models:
+        ml = str(m).strip().lower()
+        ml_tail = ml.split('/')[-1]
+        ml_no_prefix = re.sub(r'^(vllm-omni[^/]*|vllm|openai|bifrost)/', '', ml)
+        if ml == req or ml_no_prefix == req_no_prefix or (req_tail and ml_tail == req_tail):
+            return str(m)
+    return None
+
+
 @app.post('/api/admin/check-health')
 def admin_check_health():
     if not _is_authorized_admin_request():
         return jsonify(ok=False, error='Akses khusus admin.'), 403
+    _load_runtime_config()
     body = request.get_json(silent=True) or {}
     target = (body.get('target') or 'colab').strip().lower()
     health_url = (body.get('health_url') or '').strip()
     api_url = (body.get('api_url') or '').strip()
     api_key = (body.get('api_key') or os.environ.get('IMAGE_API_KEY', '')).strip()
+    requested_model = (body.get('model') or '').strip()
+
+    if target in ('qwen_lab', 'bonsai_lab'):
+        bif = api_url or os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
+        if not bif:
+            return jsonify(ok=False, target=target, error='URL Server Lab (Bifrost) belum diisi.'), 400
+        base_url = bif.split('/v1/chat/completions', 1)[0].rstrip('/')
+        models_url = f'{base_url}/v1/models'
+        if not requested_model:
+            requested_model = (
+                os.environ.get('QWEN_BIFROST_MODEL', 'vllm/Qwen/Qwen-Image-2.1').strip()
+                if target == 'qwen_lab'
+                else os.environ.get('BONSAI_IMAGE_MODEL', 'vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked').strip()
+            )
+        label_name = 'Qwen 2.1' if target == 'qwen_lab' else 'Bonsai 4B'
+        try:
+            t0 = time.time()
+            headers = {'x-api-key': api_key} if api_key else {}
+            mr = _get_http_session().get(models_url, headers=headers, timeout=12)
+            dt_ms = int((time.time() - t0) * 1000)
+            if not mr.ok:
+                return jsonify(
+                    ok=False,
+                    target=target,
+                    status_code=mr.status_code,
+                    latency_ms=dt_ms,
+                    error=f'Server Lab HTTP {mr.status_code}',
+                    url=models_url,
+                )
+            mjson = mr.json() if mr.content else {}
+            models = [m.get('id') for m in (mjson.get('data') or []) if isinstance(m, dict) and m.get('id')]
+            matched = _match_lab_model(requested_model, models)
+            if matched:
+                return jsonify(
+                    ok=True,
+                    target=target,
+                    status_code=mr.status_code,
+                    latency_ms=dt_ms,
+                    matched_model=matched,
+                    models=models,
+                    url=models_url,
+                )
+            return jsonify(
+                ok=False,
+                target=target,
+                status_code=mr.status_code,
+                latency_ms=dt_ms,
+                models=models,
+                error=f'Model {label_name} tidak aktif di Server Lab',
+                url=models_url,
+            )
+        except Exception as exc:
+            return jsonify(ok=False, target=target, error=_friendly_health_error(exc), url=models_url), 502
 
     if not health_url and api_url:
         first_api = api_url.split(',')[0].strip()
         if '/v1/chat/completions' in first_api:
             health_url = first_api.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'
     if not health_url:
-        _load_runtime_config()
         if target == 'lab':
             bif = os.environ.get('BIFROST_API_URL', 'https://bifrost.hcm-lab.id/v1/chat/completions').strip()
             health_url = bif.split('/v1/chat/completions', 1)[0].rstrip('/') + '/health'

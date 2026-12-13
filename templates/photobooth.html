@@ -487,10 +487,17 @@
       <div class="admin-health-panel">
         <div class="admin-health-row">
           <div class="admin-health-info">
-            <span class="admin-health-label">SERVER LAB (BIFROST)</span>
-            <span class="admin-health-status" id="admin-lab-health-status">Belum dicek</span>
+            <span class="admin-health-label">SERVER LAB &middot; QWEN 2.1</span>
+            <span class="admin-health-status" id="admin-qwen-health-status">Belum dicek</span>
           </div>
-          <button class="admin-check-btn" id="admin-check-lab-btn" type="button">CEK LAB</button>
+          <button class="admin-check-btn" id="admin-check-qwen-btn" type="button">CEK QWEN</button>
+        </div>
+        <div class="admin-health-row">
+          <div class="admin-health-info">
+            <span class="admin-health-label">SERVER LAB &middot; BONSAI 4B</span>
+            <span class="admin-health-status" id="admin-bonsai-health-status">Belum dicek</span>
+          </div>
+          <button class="admin-check-btn" id="admin-check-bonsai-btn" type="button">CEK BONSAI</button>
         </div>
         <div class="admin-health-row">
           <div class="admin-health-info">
@@ -705,6 +712,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='70') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='71') }}"></script>
 </body>
 </html>

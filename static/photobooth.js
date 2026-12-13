@@ -2300,10 +2300,12 @@
     const pinWrap = document.getElementById('admin-pin-wrap');
     const pinInput = document.getElementById('admin-pin');
     const statusEl = document.getElementById('admin-health-status');
-    const labStatusEl = document.getElementById('admin-lab-health-status');
+    const qwenStatusEl = document.getElementById('admin-qwen-health-status');
+    const bonsaiStatusEl = document.getElementById('admin-bonsai-health-status');
     const noteEl = document.getElementById('admin-storage-note');
     const checkBtn = document.getElementById('admin-check-health-btn');
-    const checkLabBtn = document.getElementById('admin-check-lab-btn');
+    const checkQwenBtn = document.getElementById('admin-check-qwen-btn');
+    const checkBonsaiBtn = document.getElementById('admin-check-bonsai-btn');
     const saveBtn = document.getElementById('admin-save-btn');
     if (!openBtn || !modal) return;
 
@@ -2367,35 +2369,38 @@
       }
     }
 
-    async function checkLabHealth() {
-      if (!labStatusEl) return;
-      labStatusEl.className = 'admin-health-status';
-      labStatusEl.textContent = 'Mengecek Server Lab...';
+    async function checkLabModelHealth(target, targetEl, labelName, modelInputEl) {
+      if (!targetEl) return;
+      targetEl.className = 'admin-health-status';
+      targetEl.textContent = `Mengecek ${labelName}...`;
       try {
         const res = await fetch('/api/admin/check-health', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
-            target: 'lab',
+            target,
             api_url: bifrostInput ? bifrostInput.value.trim() : '',
             api_key: apiKeyInput ? apiKeyInput.value.trim() : '',
+            model: modelInputEl ? modelInputEl.value.trim() : '',
           }),
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          const count = Array.isArray(data.models) ? data.models.length : 0;
-          const detail = count ? `${count} model aktif` : 'OK';
-          labStatusEl.className = 'admin-health-status is-ok';
-          labStatusEl.textContent = `ONLINE · ${detail} · ${data.latency_ms}ms`;
+          const shortModel = (data.matched_model || labelName).split('/').pop();
+          targetEl.className = 'admin-health-status is-ok';
+          targetEl.textContent = `ONLINE · ${shortModel} · ${data.latency_ms}ms`;
         } else {
-          labStatusEl.className = 'admin-health-status is-err';
-          labStatusEl.textContent = `OFFLINE · ${data.error || 'HTTP ' + (data.status_code || res.status)}`;
+          targetEl.className = 'admin-health-status is-err';
+          targetEl.textContent = `OFFLINE · ${data.error || 'HTTP ' + (data.status_code || res.status)}`;
         }
       } catch (err) {
-        labStatusEl.className = 'admin-health-status is-err';
-        labStatusEl.textContent = 'OFFLINE · Tidak terjangkau';
+        targetEl.className = 'admin-health-status is-err';
+        targetEl.textContent = 'OFFLINE · Tidak terjangkau';
       }
     }
+
+    const checkQwenLabHealth = () => checkLabModelHealth('qwen_lab', qwenStatusEl, 'Qwen 2.1 (Lab)', qwenModelInput);
+    const checkBonsaiLabHealth = () => checkLabModelHealth('bonsai_lab', bonsaiStatusEl, 'Bonsai 4B (Lab)', bonsaiModelInput);
 
     async function checkHealth() {
       if (!statusEl) return;
@@ -2458,13 +2463,15 @@
     openBtn.addEventListener('click', async () => {
       modal.hidden = false;
       await loadAdminConfig();
-      checkLabHealth();
+      checkQwenLabHealth();
+      checkBonsaiLabHealth();
       checkHealth();
     });
     closeBtn?.addEventListener('click', () => { modal.hidden = true; });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
     checkBtn?.addEventListener('click', checkHealth);
-    checkLabBtn?.addEventListener('click', checkLabHealth);
+    checkQwenBtn?.addEventListener('click', checkQwenLabHealth);
+    checkBonsaiBtn?.addEventListener('click', checkBonsaiLabHealth);
 
     function collectAdminPayload() {
       const chosenEnabled = [];
@@ -2647,6 +2654,8 @@ select id, config, updated_at from public.pixora_config where id = 'colab_api';`
         if (data.saved_supabase) targets.push('Supabase');
         if (!targets.length) targets.push('Runtime Server');
         notify(`API berhasil diperbarui (${targets.join(' + ')})!`);
+        checkQwenLabHealth();
+        checkBonsaiLabHealth();
         await checkHealth();
       } catch (err) {
         notify('Gagal simpan API: ' + err.message);
