@@ -210,6 +210,7 @@ def _upload_via_gas_webhook(webhook_url, job_id, job_path, guest_name, guest_ema
     files_payload = []
     files_to_send = [
         ('studio-sela-frame.jpg', 'image/jpeg'),
+        ('studio-sela-frame-original.jpg', 'image/jpeg'),
         ('studio-sela-frame-nobg.jpg', 'image/jpeg'),
         ('studio-sela-loop.gif', 'image/gif'),
         ('studio-sela-musik.mp4', 'video/mp4'),
@@ -320,6 +321,7 @@ def upload_job_to_drive(job_id, job_path, guest_name, guest_email=None):
 
         files_to_upload = [
             ('studio-sela-frame.jpg', 'image/jpeg'),
+            ('studio-sela-frame-original.jpg', 'image/jpeg'),
             ('studio-sela-frame-nobg.jpg', 'image/jpeg'),
             ('studio-sela-loop.gif', 'image/gif'),
             ('studio-sela-musik.mp4', 'video/mp4'),

@@ -51,6 +51,7 @@ STYLES = [
         'id': 'vg_starry_night',
         'name': 'Starry Night',
         'frame_category': 'Eropa',
+        'music_genre': 'klasik',
         'mood': 'Swirling, luminous brushstrokes',
         'prompt_desc': (
             'Vincent van Gogh Starry Night oil painting style, thick swirling impasto brushstrokes, '
@@ -61,6 +62,7 @@ STYLES = [
         'id': 'candy',
         'name': 'Candy',
         'frame_category': 'Eropa',
+        'music_genre': 'jazz',
         'mood': 'Bold color and playful texture',
         'prompt_desc': (
             'vibrant pop-art Candy oil painting style, bold saturated neon magenta, electric cyan, '
@@ -71,6 +73,7 @@ STYLES = [
         'id': 'mosaic',
         'name': 'Mosaic',
         'frame_category': 'Eropa',
+        'music_genre': 'jazz',
         'mood': 'Colorful, tiled geometry',
         'prompt_desc': (
             'stained-glass Mosaic artwork style, intricate colorful geometric ceramic tiles, '
@@ -81,6 +84,7 @@ STYLES = [
         'id': 'udnie',
         'name': 'Udnie',
         'frame_category': 'Eropa',
+        'music_genre': 'jazz',
         'mood': 'Energetic modernist shapes',
         'prompt_desc': (
             'Francis Picabia Udnie cubist abstract modernist oil painting style, dynamic overlapping '
@@ -91,6 +95,7 @@ STYLES = [
         'id': 'wave_crop',
         'name': 'The Wave',
         'frame_category': 'Eropa',
+        'music_genre': 'klasik',
         'mood': 'Rolling blues and expressive lines',
         'prompt_desc': (
             'Hokusai The Great Wave off Kanagawa ukiyo-e Japanese woodblock print style, Prussian blue '
@@ -101,6 +106,7 @@ STYLES = [
         'id': 'ben_giles',
         'name': 'Ben Giles',
         'frame_category': 'Eropa',
+        'music_genre': 'jazz',
         'mood': 'Dreamlike collage colors',
         'prompt_desc': (
             'Ben Giles surreal botanical collage art style, dreamlike vintage floral cutouts, '
@@ -111,6 +117,7 @@ STYLES = [
         'id': 'vg_la_cafe',
         'name': 'La Café',
         'frame_category': 'Eropa',
+        'music_genre': 'jazz',
         'mood': 'Warm post-impressionist city light',
         'prompt_desc': (
             'Vincent van Gogh Cafe Terrace at Night oil painting style, glowing warm amber and sulfur-yellow '
@@ -121,6 +128,7 @@ STYLES = [
         'id': 'flowers_crop',
         'name': 'Flowers',
         'frame_category': 'Eropa',
+        'music_genre': 'klasik',
         'mood': 'Soft floral color fields',
         'prompt_desc': (
             'impressionist blooming garden oil painting style, soft pastel rose pink, lavender, '
@@ -131,6 +139,7 @@ STYLES = [
         'id': 'wayang_nusantara',
         'name': 'Wayang Nusantara',
         'frame_category': 'Nusantara',
+        'music_genre': 'gamelan',
         'mood': 'Gold prada filigree and classical Nusantara heritage',
         'prompt_desc': (
             'traditional Indonesian Wayang Nusantara royal painting style, ornate Javanese Wayang Kulit '
@@ -142,11 +151,25 @@ STYLES = [
         'id': 'tenun_nusantara',
         'name': 'Tenun Nusantara',
         'frame_category': 'Nusantara',
+        'music_genre': 'gamelan',
         'mood': 'Handwoven Songket & Tenun Ikat archipelago motifs',
         'prompt_desc': (
             'traditional Indonesian Tenun Ikat and Songket Nusantara woven textile art style, '
             'intricate archipelago geometric motifs, shimmering royal gold thread, deep crimson, '
             'terracotta, and indigo handwoven fabric texture with expressive painterly detail'
+        ),
+    },
+    {
+        'id': 'cyberpunk',
+        'name': 'Cyberpunk',
+        'frame_category': 'Cyberpunk',
+        'music_genre': 'rock',
+        'mood': 'Neon futuristic glow and cybernetic night city',
+        'prompt_desc': (
+            'high-detail cinematic Cyberpunk 2077 digital illustration art style, glowing electric cyan and neon magenta '
+            'rim lighting on hair and clothing, sleek futuristic cyberpunk techwear jacket accents, atmospheric rain-slicked '
+            'neon night cityscape with glowing holographic bokeh lights in the background, crisp sharp facial features, '
+            'vivid high-contrast neon palette, and rich painterly sci-fi concept-art texture'
         ),
     },
 ]
@@ -231,14 +254,101 @@ def _detect_frame_slots_and_masks(frame_image):
     raise RuntimeError('Frame harus memiliki tepat 3 area foto (hijau, putih, atau transparan).')
 
 
+_GDRIVE_FRAME_SYNC_AT = 0.0
+_GDRIVE_FRAME_SYNC_FOLDER = ''
+_GDRIVE_FRAME_SYNC_LOCK = threading.Lock()
+_GDRIVE_FRAME_BACKOFF_AT = 0.0
+
+
+def _frame_cache_dir():
+    return '/tmp/photobooth_frames' if os.environ.get('VERCEL') else os.path.join(JOB_DIR, '_frame_cache')
+
+
+def _sync_gdrive_frames(force=False):
+    """Best-effort sync of public frame folders from FRAME_GDRIVE_FOLDER_ID into local cache."""
+    global _GDRIVE_FRAME_SYNC_AT, _GDRIVE_FRAME_SYNC_FOLDER, _GDRIVE_FRAME_BACKOFF_AT
+    folder_id = os.environ.get('FRAME_GDRIVE_FOLDER_ID', '1ggcMfyKENM9E2C5curuA2XhceuaDahAA').strip()
+    if not folder_id:
+        return None
+    cache_root = _frame_cache_dir()
+    now = time.time()
+    with _GDRIVE_FRAME_SYNC_LOCK:
+        if not force and _GDRIVE_FRAME_SYNC_FOLDER == folder_id:
+            if _GDRIVE_FRAME_SYNC_AT and (now - _GDRIVE_FRAME_SYNC_AT) < 600:
+                return cache_root if os.path.isdir(cache_root) else None
+            if _GDRIVE_FRAME_BACKOFF_AT and (now - _GDRIVE_FRAME_BACKOFF_AT) < 120:
+                return cache_root if os.path.isdir(cache_root) else None
+        try:
+            root_entries = _list_gdrive_public_entries(folder_id)
+            synced_any = False
+            for eid, title in root_entries:
+                ext = os.path.splitext(title)[1].lower()
+                if ext in ALLOWED_EXTENSIONS:
+                    # Direct image at root -> default category "Umum"
+                    cat_dir = os.path.join(cache_root, 'Umum')
+                    os.makedirs(cat_dir, exist_ok=True)
+                    target = os.path.join(cat_dir, secure_filename(title) or f'{eid}{ext}')
+                    if not os.path.isfile(target) or os.path.getsize(target) < 1024:
+                        dl = _get_http_session().get(f'https://drive.google.com/uc?export=download&id={eid}', timeout=25)
+                        if dl.ok and 'text/html' not in dl.headers.get('content-type', '').lower():
+                            with open(target, 'wb') as fh:
+                                fh.write(dl.content)
+                    if os.path.isfile(target) and os.path.getsize(target) >= 1024:
+                        synced_any = True
+                else:
+                    # Category subfolder (e.g. Eropa, Nusantara, Cyberpunk)
+                    cat_name = re.sub(r'[\\/:*?"<>|]+', '', title).strip()
+                    if not cat_name:
+                        continue
+                    try:
+                        sub_entries = _list_gdrive_public_entries(eid)
+                    except Exception:
+                        continue
+                    for sub_id, sub_title in sub_entries:
+                        sub_ext = os.path.splitext(sub_title)[1].lower()
+                        if sub_ext not in ALLOWED_EXTENSIONS:
+                            continue
+                        cat_dir = os.path.join(cache_root, cat_name)
+                        os.makedirs(cat_dir, exist_ok=True)
+                        target = os.path.join(cat_dir, secure_filename(sub_title) or f'{sub_id}{sub_ext}')
+                        if not os.path.isfile(target) or os.path.getsize(target) < 1024:
+                            dl = _get_http_session().get(f'https://drive.google.com/uc?export=download&id={sub_id}', timeout=25)
+                            if dl.ok and 'text/html' not in dl.headers.get('content-type', '').lower():
+                                with open(target, 'wb') as fh:
+                                    fh.write(dl.content)
+                        if os.path.isfile(target) and os.path.getsize(target) >= 1024:
+                            synced_any = True
+            _GDRIVE_FRAME_SYNC_FOLDER = folder_id
+            if synced_any:
+                _GDRIVE_FRAME_SYNC_AT = now
+                _GDRIVE_FRAME_BACKOFF_AT = 0.0
+                return cache_root
+            _GDRIVE_FRAME_BACKOFF_AT = now
+        except Exception as exc:
+            _GDRIVE_FRAME_SYNC_FOLDER = folder_id
+            _GDRIVE_FRAME_BACKOFF_AT = now
+            print(f'[Frame Drive] Sinkronisasi folder frame dilewati (pakai folder lokal): {exc}')
+        return cache_root if os.path.isdir(cache_root) else None
+
+
 def _list_frames_by_category():
-    """Scan frame/<Category>/* dynamically and return dict of category -> list of frame metadata."""
+    """Scan synced Drive frames + local frame/<Category>/* dynamically and return dict of category -> frame metadata."""
     categories = {}
-    if not os.path.isdir(FRAME_DIR):
-        return categories
-    for entry in sorted(os.listdir(FRAME_DIR)):
-        full = os.path.join(FRAME_DIR, entry)
-        if os.path.isdir(full):
+    search_roots = []
+    synced_dir = _sync_gdrive_frames()
+    if synced_dir and os.path.isdir(synced_dir):
+        search_roots.append(synced_dir)
+    if os.path.isdir(FRAME_DIR):
+        search_roots.append(FRAME_DIR)
+
+    for base_dir in search_roots:
+        for entry in sorted(os.listdir(base_dir)):
+            full = os.path.join(base_dir, entry)
+            if not os.path.isdir(full):
+                continue
+            # Prefer Drive-synced category over local if already populated with same category name
+            if any(k.strip().lower() == entry.strip().lower() for k in categories):
+                continue
             items = []
             idx = 1
             for fname in sorted(os.listdir(full)):
@@ -258,22 +368,47 @@ def _list_frames_by_category():
     return categories
 
 
+def _find_frame_file(rel_path):
+    """Locate a frame relative path safely in synced Drive cache first, then local FRAME_DIR."""
+    norm = (rel_path or '').replace('\\', '/').lstrip('/')
+    if not norm:
+        return None
+    for base_dir in (_frame_cache_dir(), FRAME_DIR):
+        if not base_dir or not os.path.isdir(base_dir):
+            continue
+        candidate = os.path.abspath(os.path.join(base_dir, norm))
+        if candidate.startswith(os.path.abspath(base_dir) + os.sep) and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def _resolve_frame_path(frame_rel_path=None, style=None):
-    """Resolve a safe absolute path inside FRAME_DIR for the requested frame or style category."""
+    """Resolve a safe absolute path inside Drive cache or FRAME_DIR for the requested frame or style category."""
     frames_map = _list_frames_by_category()
     if frame_rel_path:
-        norm = frame_rel_path.replace('\\', '/').lstrip('/')
-        candidate = os.path.abspath(os.path.join(FRAME_DIR, norm))
-        if candidate.startswith(os.path.abspath(FRAME_DIR) + os.sep) and os.path.isfile(candidate):
-            return candidate
+        found = _find_frame_file(frame_rel_path)
+        if found:
+            return found
 
-    # Fallback: random frame in the style's frame_category (used by desktop & when unspecified)
+    # Fallback: random frame in the style's frame_category (case-insensitive)
     cat = (style or {}).get('frame_category') if isinstance(style, dict) else None
-    if cat and frames_map.get(cat):
-        return os.path.join(FRAME_DIR, random.choice(frames_map[cat])['id'])
+    if cat:
+        matched_items = frames_map.get(cat)
+        if not matched_items:
+            cat_low = cat.strip().lower()
+            for key, items in frames_map.items():
+                if key.strip().lower() == cat_low and items:
+                    matched_items = items
+                    break
+        if matched_items:
+            found = _find_frame_file(random.choice(matched_items)['id'])
+            if found:
+                return found
     for items in frames_map.values():
         if items:
-            return os.path.join(FRAME_DIR, random.choice(items)['id'])
+            found = _find_frame_file(random.choice(items)['id'])
+            if found:
+                return found
     legacy = os.path.join(FRAME_DIR, '1.png')
     if os.path.isfile(legacy):
         return legacy
@@ -300,23 +435,26 @@ def _get_frame_template(frame_rel_path=None, style=None):
 
 _AUDIO_EXTS = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac')
 _GDRIVE_MUSIC_CACHE = None
+_GDRIVE_MUSIC_CACHE_FOLDER = ''
 _GDRIVE_MUSIC_CACHE_AT = 0.0
 _GDRIVE_MUSIC_LOCK = threading.Lock()
 
 
 def _list_gdrive_public_entries(folder_id):
     """List (entry_id, title) inside a public Google Drive folder via embeddedfolderview."""
+    import html as _html
     resp = _get_http_session().get(
         f'https://drive.google.com/embeddedfolderview?id={folder_id}#list',
         timeout=15,
     )
     resp.raise_for_status()
-    return re.findall(r'id=["\']entry-([^"\']+)["\'].*?flip-entry-title["\']>([^<]+)<', resp.text, re.S)
+    raw = re.findall(r'id=["\']entry-([^"\']+)["\'].*?flip-entry-title["\']>([^<]+)<', resp.text, re.S)
+    return [(eid, _html.unescape(title).strip()) for eid, title in raw]
 
 
-def _fetch_random_gdrive_music():
-    """Pick and cache a random audio file from MUSIC_GDRIVE_FOLDER_ID (supports nested genre folders)."""
-    global _GDRIVE_MUSIC_CACHE, _GDRIVE_MUSIC_CACHE_AT
+def _fetch_random_gdrive_music(genre=None):
+    """Pick and cache a random audio file from MUSIC_GDRIVE_FOLDER_ID (supports genre subfolders: gamelan, jazz, klasik, rock)."""
+    global _GDRIVE_MUSIC_CACHE, _GDRIVE_MUSIC_CACHE_FOLDER, _GDRIVE_MUSIC_CACHE_AT
     folder_id = os.environ.get('MUSIC_GDRIVE_FOLDER_ID', '1pN_-aXD6dcwwu6l4_9nfEEkZ3iaX-ZQC').strip()
     if not folder_id:
         return None
@@ -325,23 +463,30 @@ def _fetch_random_gdrive_music():
 
     with _GDRIVE_MUSIC_LOCK:
         now = time.time()
-        if _GDRIVE_MUSIC_CACHE is None or (now - _GDRIVE_MUSIC_CACHE_AT) > 600:
+        need_refresh = (
+            _GDRIVE_MUSIC_CACHE is None
+            or _GDRIVE_MUSIC_CACHE_FOLDER != folder_id
+            or (now - _GDRIVE_MUSIC_CACHE_AT) > 600
+        )
+        if need_refresh:
             tracks = []
             try:
                 root_entries = _list_gdrive_public_entries(folder_id)
                 for eid, title in root_entries:
                     if title.lower().endswith(_AUDIO_EXTS):
-                        tracks.append((eid, title))
+                        tracks.append((eid, title, ''))
                     else:
-                        # Subfolder (e.g. Jazz, Klasik, or future genre folders)
+                        # Subfolder genre (e.g. gamelan, jazz, klasik, rock)
+                        genre_name = title.strip().lower()
                         try:
                             for sub_id, sub_title in _list_gdrive_public_entries(eid):
                                 if sub_title.lower().endswith(_AUDIO_EXTS):
-                                    tracks.append((sub_id, sub_title))
+                                    tracks.append((sub_id, sub_title, genre_name))
                         except Exception:
                             continue
                 if tracks:
                     _GDRIVE_MUSIC_CACHE = tracks
+                    _GDRIVE_MUSIC_CACHE_FOLDER = folder_id
                     _GDRIVE_MUSIC_CACHE_AT = now
             except Exception as exc:
                 print(f'[Music Drive] Gagal membaca folder musik Google Drive: {exc}')
@@ -350,7 +495,16 @@ def _fetch_random_gdrive_music():
     if not tracks:
         return None
 
-    file_id, title = random.choice(tracks)
+    target_genre = (genre or '').strip().lower()
+    if target_genre:
+        matched = [
+            item for item in tracks
+            if item[2] == target_genre or item[1].lower().startswith(target_genre + '_')
+        ]
+        if matched:
+            tracks = matched
+
+    file_id, title, _ = random.choice(tracks)
     safe_name = secure_filename(title) or f'{file_id}.wav'
     local_path = os.path.join(cache_dir, f'{file_id[:10]}_{safe_name}')
     if not os.path.isfile(local_path) or os.path.getsize(local_path) < 1024:
@@ -370,7 +524,32 @@ def _fetch_random_gdrive_music():
     return local_path
 
 
-def _pick_music_path():
+def _pick_music_path(style=None):
+    target_genre = ''
+    if isinstance(style, dict):
+        target_genre = (style.get('music_genre') or '').strip().lower()
+
+    if target_genre:
+        # 1. Cek subfolder lokal music/<genre> terlebih dahulu (case-insensitive)
+        if os.path.isdir(MUSIC_DIR):
+            genre_paths = []
+            for entry in os.listdir(MUSIC_DIR):
+                sub_dir = os.path.join(MUSIC_DIR, entry)
+                if os.path.isdir(sub_dir) and entry.strip().lower() == target_genre:
+                    for folder, _, filenames in os.walk(sub_dir):
+                        genre_paths.extend(
+                            os.path.join(folder, name)
+                            for name in filenames
+                            if name.lower().endswith(_AUDIO_EXTS)
+                        )
+            if genre_paths:
+                return random.choice(genre_paths)
+        # 2. Ambil langsung sesuai genre dari folder Google Drive (misal rock untuk Cyberpunk, gamelan untuk Nusantara)
+        gdrive_match = _fetch_random_gdrive_music(genre=target_genre)
+        if gdrive_match:
+            return gdrive_match
+
+    # Fallback: musik lokal acak atau musik Google Drive acak
     music_paths = []
     if os.path.isdir(MUSIC_DIR):
         for folder, _, filenames in os.walk(MUSIC_DIR):
@@ -384,10 +563,10 @@ def _pick_music_path():
     return _fetch_random_gdrive_music()
 
 
-def _make_music_video(job_path, gif_path):
+def _make_music_video(job_path, gif_path, style=None):
     if os.environ.get('MUSIC_VIDEO_ENABLED', 'true').strip().lower() not in ('1', 'true', 'yes'):
         return None
-    music_path = _pick_music_path()
+    music_path = _pick_music_path(style=style)
     if not music_path:
         return None
 
@@ -463,6 +642,7 @@ _NESAMATE_CONFIG_KEYS = (
     'IMAGE_API_GRID_WIDTH',
     'IMAGE_API_GRID_HEIGHT',
     'GAS_WEBHOOK_URL',
+    'FRAME_GDRIVE_FOLDER_ID',
     'MUSIC_VIDEO_ENABLED',
     'MUSIC_GDRIVE_FOLDER_ID',
     'ADMIN_EMAILS',
@@ -757,6 +937,7 @@ _ADMIN_ALLOWED_KEYS = (
     'IMAGE_API_URL',
     'COLAB_IMAGE_MODEL',
     'GAS_WEBHOOK_URL',
+    'FRAME_GDRIVE_FOLDER_ID',
     'MUSIC_VIDEO_ENABLED',
     'MUSIC_GDRIVE_FOLDER_ID',
     'SUPABASE_URL',
@@ -1175,11 +1356,11 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
     gif_path = os.path.join(job_path, 'studio-sela-loop.gif')
     gif_frames[0].save(gif_path, save_all=True, append_images=gif_frames[1:],
                        duration=650, loop=0, optimize=True)
-    mp4_path = _make_music_video(job_path, gif_path)
+    mp4_path = _make_music_video(job_path, gif_path, style=style)
 
     source_frame, slots, slot_masks = _get_frame_template(frame_rel_path=frame_rel_path, style=style)
 
-    # 1. Frame dengan Background
+    # 1. Frame dengan Background (foto hasil style AI)
     frame_bg = source_frame.copy()
     for photo_index, (left, top, right, bottom), mask_img in zip(selected_indices, slots, slot_masks):
         photo = _cover_image(Image.open(styled_paths[photo_index]),
@@ -1188,7 +1369,16 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
     jpg_bg_path = os.path.join(job_path, 'studio-sela-frame.jpg')
     frame_bg.save(jpg_bg_path, quality=94, optimize=True)
 
-    # 1b. Versi Share Story 1080x1920 (ukuran HP) dengan background blur dari frame
+    # 1b. Frame dengan Foto Original (tanpa ubah style — khusus masuk Google Drive & ZIP, tidak tampil di UI output)
+    frame_orig = source_frame.copy()
+    for photo_index, (left, top, right, bottom), mask_img in zip(selected_indices, slots, slot_masks):
+        orig_photo = _cover_image(Image.open(original_paths[photo_index]),
+                                  (right - left, bottom - top))
+        frame_orig.paste(orig_photo, (left, top), mask_img)
+    jpg_orig_path = os.path.join(job_path, 'studio-sela-frame-original.jpg')
+    frame_orig.save(jpg_orig_path, quality=94, optimize=True)
+
+    # 1c. Versi Share Story 1080x1920 (ukuran HP) dengan background blur dari frame
     story_img = _make_story_1080x1920(frame_bg)
     story_path = os.path.join(job_path, 'studio-sela-story.jpg')
     story_img.save(story_path, quality=94, optimize=True)
@@ -1250,6 +1440,8 @@ def _make_outputs(job_path, original_paths, styled_paths, selected_indices, gues
         if mp4_path and os.path.isfile(mp4_path):
             zipf.write(mp4_path, arcname='studio-sela-musik.mp4')
         zipf.write(jpg_bg_path, arcname='studio-sela-frame-dengan-bg.jpg')
+        if os.path.isfile(jpg_orig_path):
+            zipf.write(jpg_orig_path, arcname='studio-sela-frame-original.jpg')
         if story_path and os.path.isfile(story_path):
             zipf.write(story_path, arcname='studio-sela-story-1080x1920.jpg')
         if jpg_nobg_path and os.path.isfile(jpg_nobg_path):
@@ -1768,6 +1960,9 @@ def style_image(filename):
 
 @app.get('/frames/<path:filename>')
 def frame_image(filename):
+    found = _find_frame_file(filename)
+    if found:
+        return send_from_directory(os.path.dirname(found), os.path.basename(found))
     return send_from_directory(FRAME_DIR, filename)
 
 
