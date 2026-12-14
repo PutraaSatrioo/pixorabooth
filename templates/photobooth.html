@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='69') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='photobooth.css', v='70') }}">
 </head>
 <body>
   <!-- Persistent background video element & macOS always-active camera keep-alive host -->
@@ -487,21 +487,21 @@
       <div class="admin-health-panel">
         <div class="admin-health-row">
           <div class="admin-health-info">
-            <span class="admin-health-label">SERVER LAB &middot; QWEN 2.1</span>
+            <span class="admin-health-label" id="admin-qwen-health-label">SERVER LAB &middot; QWEN 2.1</span>
             <span class="admin-health-status" id="admin-qwen-health-status">Belum dicek</span>
           </div>
-          <button class="admin-check-btn" id="admin-check-qwen-btn" type="button">CEK QWEN</button>
+          <button class="admin-check-btn" id="admin-check-qwen-btn" type="button">CEK LAB 1</button>
         </div>
         <div class="admin-health-row">
           <div class="admin-health-info">
-            <span class="admin-health-label">SERVER LAB &middot; BONSAI 4B</span>
+            <span class="admin-health-label" id="admin-bonsai-health-label">SERVER LAB &middot; BONSAI 4B</span>
             <span class="admin-health-status" id="admin-bonsai-health-status">Belum dicek</span>
           </div>
-          <button class="admin-check-btn" id="admin-check-bonsai-btn" type="button">CEK BONSAI</button>
+          <button class="admin-check-btn" id="admin-check-bonsai-btn" type="button">CEK LAB 2</button>
         </div>
         <div class="admin-health-row">
           <div class="admin-health-info">
-            <span class="admin-health-label">GOOGLE COLAB</span>
+            <span class="admin-health-label" id="admin-colab-health-label">GOOGLE COLAB</span>
             <span class="admin-health-status" id="admin-health-status">Belum dicek</span>
           </div>
           <button class="admin-check-btn" id="admin-check-health-btn" type="button">CEK COLAB</button>
@@ -526,25 +526,25 @@
               <div class="admin-checkbox-row">
                 <label class="admin-checkbox-pill">
                   <input id="admin-enable-qwen-colab" type="checkbox" value="qwen_colab" checked>
-                  <span>Colab</span>
+                  <span id="admin-label-qwen-colab">Colab</span>
                 </label>
                 <label class="admin-checkbox-pill">
                   <input id="admin-enable-qwen-bifrost" type="checkbox" value="qwen_bifrost" checked>
-                  <span>Qwen 2.1 (Lab)</span>
+                  <span id="admin-label-qwen-bifrost">Qwen 2.1 (Lab)</span>
                 </label>
                 <label class="admin-checkbox-pill">
                   <input id="admin-enable-bonsai" type="checkbox" value="bonsai" checked>
-                  <span>Bonsai 4B</span>
+                  <span id="admin-label-bonsai">Bonsai 4B (Lab)</span>
                 </label>
               </div>
             </div>
             <label class="admin-field">
               <span>SERVER LAB / BIFROST URL</span>
-              <input id="admin-bifrost-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel URL Bifrost baru..." required>
+              <input id="admin-bifrost-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel URL Bifrost baru..." required>
             </label>
             <label class="admin-field">
               <span>API KEY (IMAGE_API_KEY)</span>
-              <input id="admin-api-key" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API Key baru...">
+              <input id="admin-api-key" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel API Key baru...">
             </label>
             <div class="admin-field-row admin-field-row-2">
               <label class="admin-field">
@@ -563,11 +563,11 @@
             <h3 class="admin-section-title">02 &middot; GOOGLE COLAB &amp; RENDER</h3>
             <label class="admin-field">
               <span>GOOGLE COLAB API URL <small>(otomatis mengisi Health URL)</small></span>
-              <input id="admin-api-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel URL Colab .../v1/chat/completions">
+              <input id="admin-api-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel URL Colab .../v1/chat/completions">
             </label>
             <label class="admin-field">
               <span>GOOGLE COLAB HEALTH URL</span>
-              <input id="admin-health-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel URL Colab .../health">
+              <input id="admin-health-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel URL Colab .../health">
             </label>
             <label class="admin-field">
               <span>MODEL GOOGLE COLAB</span>
@@ -611,11 +611,11 @@
             <p class="admin-section-desc">Jalankan query SQL (klik <strong>Salin Query SQL</strong>) di SQL Editor Supabase baru, lalu masukkan URL &amp; Key di bawah dan klik <strong>Migrasi &amp; Hubungkan</strong>.</p>
             <label class="admin-field">
               <span>SUPABASE CONFIG URL (SUPABASE_URL)</span>
-              <input id="admin-sb-config-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel Supabase URL baru...">
+              <input id="admin-sb-config-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel Supabase URL baru...">
             </label>
             <label class="admin-field">
               <span>SUPABASE CONFIG ANON / PUBLISHABLE KEY (SUPABASE_ANON_KEY)</span>
-              <input id="admin-sb-config-key" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel Supabase Key baru...">
+              <input id="admin-sb-config-key" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel Supabase Key baru...">
             </label>
             <div class="admin-health-row admin-migrate-row">
               <div class="admin-health-info">
@@ -631,25 +631,25 @@
             <h3 class="admin-section-title">04 &middot; DRIVE, LOGIN &amp; NESAMATE</h3>
             <label class="admin-field">
               <span>API GOOGLE DRIVE (GAS_WEBHOOK_URL)</span>
-              <input id="admin-gas-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel URL GAS Webhook baru...">
+              <input id="admin-gas-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel URL GAS Webhook baru...">
             </label>
             <div class="admin-field-row admin-field-row-2">
               <label class="admin-field">
                 <span>FOLDER MUSIK GOOGLE DRIVE (ID)</span>
-                <input id="admin-music-folder" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel Folder ID baru...">
+                <input id="admin-music-folder" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel Folder ID baru...">
               </label>
               <label class="admin-field">
                 <span>NESAMATE API BASE URL</span>
-                <input id="admin-nesamate-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel NesaMate API URL baru...">
+                <input id="admin-nesamate-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel NesaMate API URL baru...">
               </label>
             </div>
             <label class="admin-field">
               <span>DATABASE LOGIN SUPABASE URL</span>
-              <input id="admin-sb-auth-url" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel Login Supabase URL baru...">
+              <input id="admin-sb-auth-url" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel Login Supabase URL baru...">
             </label>
             <label class="admin-field">
               <span>DATABASE LOGIN SUPABASE ANON / PUBLISHABLE KEY</span>
-              <input id="admin-sb-auth-key" class="admin-secret-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel Login Supabase Key baru...">
+              <input id="admin-sb-auth-key" class="admin-secret-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tempel Login Supabase Key baru...">
             </label>
           </section>
         </div>
@@ -712,6 +712,6 @@
     };
     window.PIXORA_ELEVENLABS_READY = {{ elevenlabs_ready | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='photobooth.js', v='71') }}"></script>
+  <script src="{{ url_for('static', filename='photobooth.js', v='72') }}"></script>
 </body>
 </html>

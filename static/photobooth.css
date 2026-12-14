@@ -3385,8 +3385,7 @@ body:not(.is-mobile) a[href^="https://nesamate.vercel.app"] {
 }
 
 .admin-secret-input {
-  -webkit-text-security: disc;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   user-select: none;
   -webkit-user-select: none;
 }

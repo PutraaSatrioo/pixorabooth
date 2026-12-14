@@ -2311,6 +2311,69 @@
 
     updateAdminButtonVisibility();
 
+    const SECRET_MASK = '*****';
+    const qwenHealthLabelEl = document.getElementById('admin-qwen-health-label');
+    const bonsaiHealthLabelEl = document.getElementById('admin-bonsai-health-label');
+    const colabHealthLabelEl = document.getElementById('admin-colab-health-label');
+    const labelQwenLabEl = document.getElementById('admin-label-qwen-bifrost');
+    const labelBonsaiEl = document.getElementById('admin-label-bonsai');
+    const labelColabEl = document.getElementById('admin-label-qwen-colab');
+
+    function setSecretInput(inp, realVal) {
+      if (!inp) return;
+      const clean = String(realVal || '').trim();
+      inp.dataset.realValue = clean;
+      inp.value = clean ? SECRET_MASK : '';
+    }
+
+    function getSecretInput(inp) {
+      if (!inp) return '';
+      const cur = (inp.value || '').trim();
+      if (cur === SECRET_MASK) return (inp.dataset.realValue || '').trim();
+      return cur;
+    }
+
+    function shortModelName(modelId, fallback) {
+      const raw = String(modelId || '').trim();
+      if (!raw) return fallback;
+      const tail = raw.split('/').filter(Boolean).pop() || raw;
+      return tail.length > 28 ? tail.slice(0, 28) : tail;
+    }
+
+    function syncDynamicAiLabels() {
+      const m1 = shortModelName(qwenModelInput?.value, 'Qwen 2.1');
+      const m2 = shortModelName(bonsaiModelInput?.value, 'Bonsai 4B');
+      const m3 = shortModelName(colabModelInput?.value, 'Qwen 2.1 Turbo');
+
+      if (qwenHealthLabelEl) qwenHealthLabelEl.textContent = `SERVER LAB · ${m1.toUpperCase()}`;
+      if (bonsaiHealthLabelEl) bonsaiHealthLabelEl.textContent = `SERVER LAB · ${m2.toUpperCase()}`;
+      if (colabHealthLabelEl) colabHealthLabelEl.textContent = `GOOGLE COLAB · ${m3.toUpperCase()}`;
+
+      if (defaultAiSelect) {
+        const opt1 = defaultAiSelect.querySelector('option[value="qwen_bifrost"]');
+        const opt2 = defaultAiSelect.querySelector('option[value="bonsai"]');
+        const opt3 = defaultAiSelect.querySelector('option[value="qwen_colab"]');
+        if (opt1) opt1.textContent = `Server Lab / Bifrost (${m1})`;
+        if (opt2) opt2.textContent = `Server Lab / Bifrost (${m2})`;
+        if (opt3) opt3.textContent = `Google Colab (${m3})`;
+      }
+
+      if (labelQwenLabEl) labelQwenLabEl.textContent = `${m1} (Lab)`;
+      if (labelBonsaiEl) labelBonsaiEl.textContent = `${m2} (Lab)`;
+      if (labelColabEl) labelColabEl.textContent = `${m3} (Colab)`;
+
+      const pill1 = document.querySelector('.ai-pill[data-ai="qwen_bifrost"]');
+      const pill2 = document.querySelector('.ai-pill[data-ai="bonsai"]');
+      const pill3 = document.querySelector('.ai-pill[data-ai="qwen_colab"]');
+      if (pill1) pill1.textContent = m1;
+      if (pill2) pill2.textContent = m2;
+      if (pill3) pill3.textContent = m3;
+    }
+
+    [qwenModelInput, bonsaiModelInput, colabModelInput].forEach(el => {
+      el?.addEventListener('input', syncDynamicAiLabels);
+    });
+
     async function loadAdminConfig() {
       try {
         const res = await fetch('/api/admin/config', {
@@ -2326,35 +2389,36 @@
         if (enableColabCb) enableColabCb.checked = enabledList.includes('qwen_colab');
         if (enableQwenLabCb) enableQwenLabCb.checked = enabledList.includes('qwen_bifrost');
         if (enableBonsaiCb) enableBonsaiCb.checked = enabledList.includes('bonsai');
-        if (bifrostInput) bifrostInput.value = cfg.BIFROST_API_URL || '';
-        if (apiKeyInput) apiKeyInput.value = cfg.IMAGE_API_KEY || '';
+        setSecretInput(bifrostInput, cfg.BIFROST_API_URL || '');
+        setSecretInput(apiKeyInput, cfg.IMAGE_API_KEY || '');
         if (qwenModelInput) qwenModelInput.value = cfg.QWEN_BIFROST_MODEL || '';
         if (bonsaiModelInput) bonsaiModelInput.value = cfg.BONSAI_IMAGE_MODEL || '';
-        if (apiInput) apiInput.value = cfg.IMAGE_API_URL || '';
-        if (healthInput) healthInput.value = cfg.IMAGE_HEALTH_URL || '';
+        setSecretInput(apiInput, cfg.IMAGE_API_URL || '');
+        setSecretInput(healthInput, cfg.IMAGE_HEALTH_URL || '');
         if (colabModelInput) colabModelInput.value = cfg.COLAB_IMAGE_MODEL || '';
-        if (gasInput) gasInput.value = cfg.GAS_WEBHOOK_URL || '';
-        if (musicFolderInput) musicFolderInput.value = cfg.MUSIC_GDRIVE_FOLDER_ID || '';
-        if (sbConfigUrlInput) sbConfigUrlInput.value = cfg.SUPABASE_URL || '';
-        if (sbConfigKeyInput) sbConfigKeyInput.value = cfg.SUPABASE_ANON_KEY || '';
+        setSecretInput(gasInput, cfg.GAS_WEBHOOK_URL || '');
+        setSecretInput(musicFolderInput, cfg.MUSIC_GDRIVE_FOLDER_ID || '');
+        setSecretInput(sbConfigUrlInput, cfg.SUPABASE_URL || '');
+        setSecretInput(sbConfigKeyInput, cfg.SUPABASE_ANON_KEY || '');
         if (sbMigrateStatusEl) {
           if (cfg.supabase_configured && cfg.SUPABASE_URL) {
             sbMigrateStatusEl.className = 'admin-health-status is-ok';
-            sbMigrateStatusEl.textContent = 'TERHUBUNG · ••••••••••••';
+            sbMigrateStatusEl.textContent = 'TERHUBUNG · *****';
           } else {
             sbMigrateStatusEl.className = 'admin-health-status';
             sbMigrateStatusEl.textContent = 'Belum terhubung ke Supabase';
           }
         }
-        if (sbAuthUrlInput) sbAuthUrlInput.value = cfg.SUPABASE_AUTH_URL || '';
-        if (sbAuthKeyInput) sbAuthKeyInput.value = cfg.SUPABASE_AUTH_ANON_KEY || '';
-        if (nesamateUrlInput) nesamateUrlInput.value = cfg.NESAMATE_API_BASE || '';
+        setSecretInput(sbAuthUrlInput, cfg.SUPABASE_AUTH_URL || '');
+        setSecretInput(sbAuthKeyInput, cfg.SUPABASE_AUTH_ANON_KEY || '');
+        setSecretInput(nesamateUrlInput, cfg.NESAMATE_API_BASE || '');
         if (elEnabledCb) elEnabledCb.checked = (cfg.ELEVENLABS_ENABLED || 'true') !== 'false';
         if (renderModeSelect) renderModeSelect.value = (cfg.IMAGE_API_MODE || 'grid').toLowerCase() === 'single' ? 'single' : 'grid';
         if (stepsInput) stepsInput.value = cfg.BONSAI_API_STEPS || '4';
         if (gridWInput) gridWInput.value = cfg.IMAGE_API_GRID_WIDTH || '1152';
         if (gridHInput) gridHInput.value = cfg.IMAGE_API_GRID_HEIGHT || '768';
         if (pinWrap) pinWrap.hidden = !cfg.pin_required;
+        syncDynamicAiLabels();
         if (noteEl) {
           if (!cfg.is_vercel) {
             noteEl.textContent = 'Mode Lokal: perubahan langsung disimpan permanen ke file .env dan langsung aktif.';
@@ -2379,8 +2443,8 @@
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
             target,
-            api_url: bifrostInput ? bifrostInput.value.trim() : '',
-            api_key: apiKeyInput ? apiKeyInput.value.trim() : '',
+            api_url: getSecretInput(bifrostInput),
+            api_key: getSecretInput(apiKeyInput),
             model: modelInputEl ? modelInputEl.value.trim() : '',
           }),
         });
@@ -2399,8 +2463,8 @@
       }
     }
 
-    const checkQwenLabHealth = () => checkLabModelHealth('qwen_lab', qwenStatusEl, 'Qwen 2.1 (Lab)', qwenModelInput);
-    const checkBonsaiLabHealth = () => checkLabModelHealth('bonsai_lab', bonsaiStatusEl, 'Bonsai 4B (Lab)', bonsaiModelInput);
+    const checkQwenLabHealth = () => checkLabModelHealth('qwen_lab', qwenStatusEl, shortModelName(qwenModelInput?.value, 'Qwen 2.1'), qwenModelInput);
+    const checkBonsaiLabHealth = () => checkLabModelHealth('bonsai_lab', bonsaiStatusEl, shortModelName(bonsaiModelInput?.value, 'Bonsai 4B'), bonsaiModelInput);
 
     async function checkHealth() {
       if (!statusEl) return;
@@ -2412,8 +2476,8 @@
           headers: { 'Content-Type': 'application/json', 'x-admin-email': getAdminHeaderEmail() },
           body: JSON.stringify({
             target: 'colab',
-            health_url: healthInput ? healthInput.value.trim() : '',
-            api_url: apiInput ? apiInput.value.trim() : '',
+            health_url: getSecretInput(healthInput),
+            api_url: getSecretInput(apiInput),
           }),
         });
         const data = await res.json();
@@ -2432,7 +2496,7 @@
       }
     }
 
-    // Mask seluruh field API (bulat-bulat, tidak bisa disalin/cut/drag, tapi langsung ganti isi saat tempel baru)
+    // Mask seluruh field API jadi tepat 5 bintang (*****), tidak bisa disalin/cut/drag, tapi bisa langsung tempel baru
     modal.querySelectorAll('.admin-secret-input').forEach(inp => {
       inp.addEventListener('copy', (e) => e.preventDefault());
       inp.addEventListener('cut', (e) => e.preventDefault());
@@ -2440,13 +2504,28 @@
       inp.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && ['c', 'x'].includes(e.key.toLowerCase())) {
           e.preventDefault();
+          return;
+        }
+        if (inp.value === SECRET_MASK && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) {
+          inp.value = '';
+          inp.dataset.realValue = '';
+        }
+      });
+      inp.addEventListener('input', () => {
+        if (inp.value !== SECRET_MASK) {
+          inp.dataset.realValue = inp.value.trim();
+        }
+      });
+      inp.addEventListener('blur', () => {
+        if ((inp.dataset.realValue || '').trim()) {
+          inp.value = SECRET_MASK;
         }
       });
       inp.addEventListener('paste', (e) => {
         const text = (e.clipboardData || window.clipboardData)?.getData('text');
         if (typeof text === 'string') {
           e.preventDefault();
-          inp.value = text.trim();
+          setSecretInput(inp, text);
           inp.dispatchEvent(new Event('input', { bubbles: true }));
         }
       });
@@ -2454,9 +2533,9 @@
 
     // Auto-fill IMAGE_HEALTH_URL saat admin paste IMAGE_API_URL
     apiInput?.addEventListener('input', () => {
-      const val = apiInput.value.trim().split(',')[0].trim();
+      const val = getSecretInput(apiInput).split(',')[0].trim();
       if (healthInput && val.includes('/v1/chat/completions')) {
-        healthInput.value = val.split('/v1/chat/completions')[0].replace(/\/$/, '') + '/health';
+        setSecretInput(healthInput, val.split('/v1/chat/completions')[0].replace(/\/$/, '') + '/health');
       }
     });
 
@@ -2485,20 +2564,20 @@
         payload: {
           DEFAULT_AI_MODEL: chosenDefault,
           ENABLED_AI_MODELS: chosenEnabled.join(','),
-          BIFROST_API_URL: bifrostInput?.value.trim() || '',
-          IMAGE_API_KEY: apiKeyInput?.value.trim() || '',
+          BIFROST_API_URL: getSecretInput(bifrostInput),
+          IMAGE_API_KEY: getSecretInput(apiKeyInput),
           QWEN_BIFROST_MODEL: qwenModelInput?.value.trim() || '',
           BONSAI_IMAGE_MODEL: bonsaiModelInput?.value.trim() || '',
-          IMAGE_API_URL: apiInput?.value.trim() || '',
-          IMAGE_HEALTH_URL: healthInput?.value.trim() || '',
+          IMAGE_API_URL: getSecretInput(apiInput),
+          IMAGE_HEALTH_URL: getSecretInput(healthInput),
           COLAB_IMAGE_MODEL: colabModelInput?.value.trim() || '',
-          GAS_WEBHOOK_URL: gasInput?.value.trim() || '',
-          MUSIC_GDRIVE_FOLDER_ID: musicFolderInput?.value.trim() || '',
-          SUPABASE_URL: sbConfigUrlInput?.value.trim() || '',
-          SUPABASE_ANON_KEY: sbConfigKeyInput?.value.trim() || '',
-          SUPABASE_AUTH_URL: sbAuthUrlInput?.value.trim() || '',
-          SUPABASE_AUTH_ANON_KEY: sbAuthKeyInput?.value.trim() || '',
-          NESAMATE_API_BASE: nesamateUrlInput?.value.trim() || '',
+          GAS_WEBHOOK_URL: getSecretInput(gasInput),
+          MUSIC_GDRIVE_FOLDER_ID: getSecretInput(musicFolderInput),
+          SUPABASE_URL: getSecretInput(sbConfigUrlInput),
+          SUPABASE_ANON_KEY: getSecretInput(sbConfigKeyInput),
+          SUPABASE_AUTH_URL: getSecretInput(sbAuthUrlInput),
+          SUPABASE_AUTH_ANON_KEY: getSecretInput(sbAuthKeyInput),
+          NESAMATE_API_BASE: getSecretInput(nesamateUrlInput),
           ELEVENLABS_ENABLED: elEnabledCb?.checked ? 'true' : 'false',
           IMAGE_API_MODE: renderModeSelect?.value || 'grid',
           BONSAI_API_STEPS: stepsInput?.value.trim() || '4',
@@ -2592,8 +2671,8 @@ select id, config, updated_at from public.pixora_config where id = 'colab_api';`
     });
 
     sbMigrateBtn?.addEventListener('click', async () => {
-      const newUrl = sbConfigUrlInput?.value.trim() || '';
-      const newKey = sbConfigKeyInput?.value.trim() || '';
+      const newUrl = getSecretInput(sbConfigUrlInput);
+      const newKey = getSecretInput(sbConfigKeyInput);
       if (!newUrl || !newKey) {
         notify('Isi SUPABASE_URL dan SUPABASE_ANON_KEY baru terlebih dahulu.');
         return;
