@@ -1623,6 +1623,7 @@
       guestEmail = emailVal;
       if (data.drive_url) currentDriveUrl = data.drive_url;
       if (box) box.hidden = true;
+      hideResultEmailKeyboard();
       if (banner) {
         banner.textContent = `✓ Link Google Drive berhasil dikirim ke ${emailVal}`;
         banner.hidden = false;
@@ -1634,6 +1635,91 @@
       if (btn) { btn.disabled = false; btn.textContent = 'KIRIM EMAIL'; }
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // Floating Virtual Email Keyboard (Desktop Result Screen)
+  // ---------------------------------------------------------------------------
+
+  function hideResultEmailKeyboard() {
+    const dock = document.getElementById('result-email-vk-dock');
+    if (dock) dock.hidden = true;
+  }
+
+  function setupResultEmailKeyboard() {
+    const input = document.getElementById('result-guest-email');
+    const dock = document.getElementById('result-email-vk-dock');
+    const keysHost = document.getElementById('result-email-vk-keys');
+    const closeBtn = document.getElementById('result-email-vk-close');
+    const sendBtn = document.getElementById('btn-send-result-email');
+    if (!input || !dock || !keysHost) return;
+
+    function insertEmailChar(text) {
+      const val = input.value || '';
+      // Avoid duplicate @gmail.com if already ends with it
+      if (text === '@gmail.com' && val.toLowerCase().endsWith('@gmail.com')) {
+        input.focus();
+        return;
+      }
+      input.value = (val + text).slice(0, 96);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    }
+
+    const rows = [
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '_'],
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '@'],
+      ['z', 'x', 'c', 'v', 'b', 'n', 'm', '.', 'HAPUS'],
+      ['@gmail.com', 'BERSIHKAN', 'KIRIM EMAIL'],
+    ];
+
+    keysHost.replaceChildren();
+    rows.forEach(rowKeys => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'email-vk-row';
+      rowKeys.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'email-vk-key';
+        if (label === 'HAPUS' || label === 'BERSIHKAN') btn.classList.add('email-vk-key--wide');
+        else if (label === '@gmail.com') btn.classList.add('email-vk-key--accent');
+        else if (label === 'KIRIM EMAIL') btn.classList.add('email-vk-key--send');
+        btn.textContent = label;
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (label === 'HAPUS') {
+            input.value = (input.value || '').slice(0, -1);
+            input.focus();
+          } else if (label === 'BERSIHKAN') {
+            input.value = '';
+            input.focus();
+          } else if (label === 'KIRIM EMAIL') {
+            hideResultEmailKeyboard();
+            sendBtn?.click();
+          } else {
+            insertEmailChar(label);
+          }
+        });
+        rowEl.appendChild(btn);
+      });
+      keysHost.appendChild(rowEl);
+    });
+
+    const openDock = () => {
+      if (isMobile) return;
+      dock.hidden = false;
+    };
+
+    input.addEventListener('focus', openDock);
+    input.addEventListener('click', openDock);
+    closeBtn?.addEventListener('click', hideResultEmailKeyboard);
+
+    document.addEventListener('pointerdown', (e) => {
+      if (dock.hidden) return;
+      if (dock.contains(e.target) || e.target === input || e.target === sendBtn) return;
+      hideResultEmailKeyboard();
+    });
+  }
 
   if (qrCloseBtn && qrModal) {
     qrCloseBtn.addEventListener('click', () => {
@@ -1756,6 +1842,7 @@
     document.getElementById('result-section').hidden = true;
     document.getElementById('capture-picker').hidden = true;
     if (qrModal) qrModal.hidden = true;
+    hideResultEmailKeyboard();
     document.body.classList.remove('desktop-capture-fullscreen');
     document.querySelector('.booth-grid').hidden = false;
 
@@ -1960,6 +2047,7 @@
     document.getElementById('result-section').hidden = true;
     document.getElementById('capture-picker').hidden = true;
     if (qrModal) qrModal.hidden = true;
+    hideResultEmailKeyboard();
     document.body.classList.remove('desktop-capture-fullscreen');
     document.querySelector('.booth-grid').hidden = false;
 
@@ -2758,6 +2846,7 @@ select id, config, updated_at from public.pixora_config where id = 'colab_api';`
     loadMediaPipeScripts();
     setupPhysicalInputHandlers();
     buildVirtualKeyboard();
+    setupResultEmailKeyboard();
     loadSibiModel();
     playSectionVoice('welcome');
   }

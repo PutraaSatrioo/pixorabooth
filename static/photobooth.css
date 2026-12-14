@@ -5005,3 +5005,196 @@ body.is-mobile .ai-selector-bar {
     box-shadow: 0 6px 18px rgba(21, 45, 32, 0.18);
   }
 }
+
+/* ========================================================================= */
+/* FLOATING VIRTUAL KEYBOARD FOR RESULT EMAIL INPUT (DESKTOP)                */
+/* ========================================================================= */
+
+.email-vk-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(94vw, 900px);
+  z-index: 14000;
+  background: rgba(246, 242, 233, 0.97);
+  border: 2px solid var(--forest);
+  border-radius: 18px;
+  padding: 12px 14px 14px;
+  box-shadow: 0 20px 56px rgba(15, 31, 22, 0.36);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: emailVkSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes emailVkSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.email-vk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 2px;
+}
+
+.email-vk-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--forest);
+}
+
+.email-vk-close-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--forest);
+  background: var(--forest);
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.email-vk-close-btn:hover {
+  background: var(--forest-deep);
+}
+
+.email-vk-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.email-vk-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.email-vk-key {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 2.5px 0 #cfc5b5;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.email-vk-key:hover {
+  background: #edf3ee;
+  border-color: var(--forest);
+}
+
+.email-vk-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cfc5b5;
+}
+
+.email-vk-key--wide {
+  flex: 1.6 1 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.email-vk-key--accent {
+  flex: 2.1 1 0;
+  background: #edf3ee;
+  border-color: var(--forest);
+  color: var(--forest);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.email-vk-key--send {
+  flex: 2 1 0;
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2.5px 0 #0e2016;
+}
+
+.email-vk-key--send:hover {
+  background: var(--forest-deep);
+}
+
+@media (max-width: 900px) {
+  .email-vk-dock {
+    display: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* DESKTOP STYLE PICKER: 3x4 Fit-All Grid (Zero Scrollbar for all 11 styles) */
+/* ========================================================================= */
+
+@media (min-width: 901px) {
+  body:not(.is-mobile) .style-column .column-header {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+  }
+
+  body:not(.is-mobile) .style-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    padding-right: 0;
+  }
+
+  body:not(.is-mobile) .style-card {
+    min-height: 0;
+    height: 100%;
+    padding: 6px;
+    gap: 4px;
+    border-radius: 10px;
+    justify-content: space-between;
+  }
+
+  body:not(.is-mobile) .style-thumb {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 6px;
+  }
+
+  body:not(.is-mobile) .style-name {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+}
