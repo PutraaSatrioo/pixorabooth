@@ -434,25 +434,31 @@ pixorabooth/
 
 ---
 
-## Hasil Foto di Lapangan
+## Hasil Foto di Lapangan (Before & After)
 
-Berikut beberapa dokumentasi pengujian **Pixora** langsung di lapangan beserta contoh hasil akhir **Frame Photostrip AI**:
+Berikut dokumentasi pengujian **Pixora** langsung di lapangan yang menampilkan perbandingan **Before (Foto Asli)** dan **After (Hasil AI)**, beserta contoh output **Frame Photostrip AI**:
 
 <table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/showcase/lapangan-1.jpg" alt="Pengujian Lapangan 1" width="100%" /><br />
-      <sub><b>Sesi Foto Grup di Lapangan</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/showcase/lapangan-2.jpg" alt="Pengujian Lapangan 2" width="100%" /><br />
-      <sub><b>Pengujian Pose & Jarak Kamera</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/showcase/lapangan-3.jpg" alt="Pengujian Lapangan 3" width="100%" /><br />
-      <sub><b>Pengambilan Foto Outdoor</b></sub>
-    </td>
-  </tr>
+  <thead>
+    <tr>
+      <th align="center" width="50%">Before (Foto Asli)</th>
+      <th align="center" width="50%">After (Hasil AI Pixora)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center"><img src="docs/showcase/before-1.jpg" alt="Before 1" width="100%" /></td>
+      <td align="center"><img src="docs/showcase/after-1.jpg" alt="After 1" width="100%" /></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/showcase/before-2.jpg" alt="Before 2" width="100%" /></td>
+      <td align="center"><img src="docs/showcase/after-2.jpg" alt="After 2" width="100%" /></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/showcase/before-3.jpg" alt="Before 3" width="100%" /></td>
+      <td align="center"><img src="docs/showcase/after-3.jpg" alt="After 3" width="100%" /></td>
+    </tr>
+  </tbody>
 </table>
 
 <p align="center">
